@@ -1,0 +1,28 @@
+.page{min-height:100dvh;background:radial-gradient(ellipse 85% 520px at top,#18224a,transparent),#070c1c;color:#f4f5ff;font:16px/1.55 var(--font-geist-sans),sans-serif;padding:clamp(32px,7vw,88px) 20px}
+.sheet{max-width:720px;margin:auto}
+.sheet h1{font-size:clamp(30px,5vw,46px);line-height:1.12;letter-spacing:-.04em;font-weight:600;max-width:600px}
+.sheet p{color:#bcc6dd;margin-top:14px;max-width:60ch}
+.sheet p+p,.sheet h2+p{font-size:14px}
+.sheet h2{color:#ffda97;font-size:23px;letter-spacing:-.025em;font-weight:550;margin-top:48px;border-bottom:1px solid #343c56;padding-bottom:12px}
+.sheet fieldset{margin-top:30px;min-width:0}
+.sheet legend{font-weight:500;font-size:17px;margin-bottom:12px}
+.sheet em{font-style:normal;font-size:12px;color:#ffda97;white-space:nowrap}
+.choices,.gallery{display:flex;flex-wrap:wrap;gap:9px}
+.sheet label,.sheet input[type=text]{border:1px solid #38425e;background:#10182c;border-radius:10px;display:flex;align-items:center;gap:9px;padding:10px 14px;cursor:pointer;font-size:15px}
+.sheet label:hover{border-color:#8490ab}
+.sheet label:has(:checked){border-color:#f1c078;background:#292333}
+.sheet label:focus-within,.sheet input:focus-visible{outline:2px solid #adbfff;outline-offset:3px}
+.sheet input{accent-color:#ffda97}
+.sheet input[type=text]{width:100%;cursor:text}
+.choices+input{margin-top:12px}
+.sheet .star,.sheet .sample{position:relative;justify-content:center}
+.sheet .star{color:#ffd185;width:46px;padding:10px}
+.star input,.sample input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.sheet .sample{flex:1 1 20%;flex-direction:column;text-align:center;padding:10px 6px;justify-content:flex-start;font-size:14px}
+.art{width:100%;max-width:148px}
+.gallery .option{flex-basis:100%;background:transparent;border-color:transparent;padding-left:0}
+.sheet button{background:#ffda97;color:#14192b;font-weight:600;padding:14px 24px;border-radius:10px;margin-top:36px;cursor:pointer;width:100%}
+.sheet button:disabled{opacity:.6}
+.sheet [role=alert]{color:#ffabab}
+@media(max-width:560px){.sheet .sample{flex-basis:44%}.sheet .star{width:42px;padding:8px}.sheet h2{margin-top:36px}}
+

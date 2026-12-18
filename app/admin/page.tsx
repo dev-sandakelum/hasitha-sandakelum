@@ -1,0 +1,121 @@
+"use client";
+
+import { useEffect,useState } from "react";
+import { Sources, useSources } from "./sources/Sources";
+import { Rss, Settings, House, ClipboardCheck, Plus, Search, Funnel, ArrowUpDown } from "lucide-react";
+import { TaskForm, TaskRow } from "./components";
+import { categories, iso, pretty, type Task, type Category } from "./tasks";
+import s from "./admin.module.css";
+
+const key="personalhq.tasks.v1";
+const read=():Task[]=>JSON.parse(localStorage.getItem(key)??"[]");
+export default function AdminPage(){
+  const sources=useSources();
+  const [tasks,setTasks]=useState<Task[]>([]);
+  const [today,setToday]=useState("");
+  const [filters,setFilters]=useState(false);
+  const [view,setView]=useState("All Tasks");
+  const [query,search]=useState("");
+  const [hidden,hide]=useState<Category[]>([]);
+  const [reverse,sort]=useState(false);
+  const [focus,select]=useState("");
+  const [draft,edit]=useState<Task|null|undefined>();
+  const [failed,retry]=useState<{id:string;task?:Task}>();
+  const [offline,setOffline]=useState(false);
+
+  useEffect(()=>{
+    function refresh(){
+      try{setTasks(read());setOffline(false)}catch{setOffline(true)}
+      const now=iso(new Date());
+      setToday(now);
+    }
+    function route(){
+      const hash=location.hash.slice(1);
+      setView(hash==="settings"?"Settings":hash==="home"?"Home":hash.startsWith("source/")?hash:"All Tasks");
+      search("");select("");setFilters(false);
+    }
+    queueMicrotask(()=>{refresh();route()});
+    window.addEventListener("hashchange",route);
+    window.addEventListener("storage",refresh);
+    window.addEventListener("focus",refresh);
+    return ()=>{window.removeEventListener("hashchange",route);window.removeEventListener("storage",refresh);window.removeEventListener("focus",refresh)};
+  },[]);
+  if(offline)return <main>Tasks unavailable. <button onClick={()=>location.reload()}>Retry</button></main>;
+  if(!today)return null;
+  const sourceId=view.startsWith("source/")?view.slice(7):"";
+  const settings=view==="Settings";
+  const home=view==="Home";
+  const pending=tasks.filter(t=>t.status==="Pending");
+  const rows=(home?pending:tasks).filter(t=>{
+    if(home)return true;
+    if(hidden.includes(t.category)||!(t.title+" "+t.notes).toLowerCase().includes(query.trim().toLowerCase()))return false;
+    switch(view){
+      case "Today":return t.date===today;
+      case "Upcoming":return t.date>today&&t.status==="Pending";
+      case "Completed":return t.status==="Completed";
+      case "Unscheduled":return !t.date;
+      default:return true;
+    }
+  }).sort((a,b)=>(reverse?-1:1)*((a.date||"z")+a.start).localeCompare((b.date||"z")+b.start));
+  function navigate(v:string){
+    const hash=v==="Settings"?"settings":v==="Home"?"home":v.startsWith("source/")?v:"tasks";
+    if(location.hash!=="#"+hash)history.pushState(null,"","#"+hash);
+    setView(v);search("");select("");setFilters(false);
+  }
+  function open(t:Task){
+    navigate("All Tasks");
+    hide(hidden.filter(c=>c!==t.category));select(t.id);
+  }
+  function write(id:string,task?:Task){
+    try{
+      const saved=read();
+      const next=saved.filter(t=>t.id!==id);
+      if(task)next.push(task);
+      localStorage.setItem(key,JSON.stringify(next));
+      setTasks(next);retry(undefined);
+      if(draft!==undefined&&task){edit(undefined);open(task)}
+      if(!task)select("");
+    }catch{retry({id,task})}
+  }
+  function toggle(t:Task){
+    write(t.id,{...t,status:t.status==="Pending"?"Completed":"Pending"});
+  }
+  const error=failed?"Could not save changes. Check browser storage.":"";
+  return <div className={s.shell}>
+    <aside>
+      <strong><ClipboardCheck/>PersonalHQ</strong>
+      <button aria-pressed={home} onClick={()=>navigate("Home")}><House/>Home <span>{pending.length}</span></button>
+      <button aria-pressed={!home&&!settings&&!sourceId} onClick={()=>navigate("All Tasks")}><ClipboardCheck/>To-do</button>
+      {sources.list?.filter(x=>x.enabled).map(x=><a key={x.id} href={"#source/"+x.id} aria-current={sourceId===x.id?"page":undefined}><Rss/>{x.name}</a>)}
+      <button aria-pressed={settings} onClick={()=>navigate("Settings")}><Settings/>Settings</button>
+    </aside>
+    <main>{sourceId?<Sources key={sourceId} state={sources} sourceId={sourceId}/>:settings?<><header><h1>Settings</h1></header><Sources state={sources} settings/></>:<>
+      <header className={s.bar}><div><h1>{home?"Home":"To-Do List"}</h1><p>{home?pending.length+" pending tasks":"Manage, track, and prioritize your tasks and action items."}</p></div><button className={s.primary} onClick={()=>edit(null)}><Plus/>Add Task</button></header>
+      {!home&&<>
+        <div className={s.tools}>
+          <nav>{["All Tasks","Today","Upcoming","Completed","Unscheduled"].map(v=><button key={v} aria-pressed={view===v} onClick={()=>navigate(v)}>{v}</button>)}</nav>
+          <div className={s.actions}><label className={s.search}><Search/><input type="search" placeholder="Search tasks..." aria-label="Search titles and notes" value={query} onChange={e=>{search(e.target.value);select("")}}/></label><button aria-label="Filter categories" aria-expanded={filters} aria-pressed={!!hidden.length} onClick={()=>setFilters(!filters)}><Funnel/></button><button aria-label="Reverse date order" aria-pressed={reverse} onClick={()=>sort(!reverse)}><ArrowUpDown/></button></div>
+        </div>
+        {filters&&<div className={s.filters}>{categories.map(c=><label key={c} data-category={c}><input type="checkbox" checked={!hidden.includes(c)} onChange={()=>hide(hidden.includes(c)?hidden.filter(x=>x!==c):[...hidden,c])}/>{c}</label>)}
+        {!!hidden.length&&<button onClick={()=>hide([])}>Show all</button>}</div>}
+      </>}
+      {failed&&draft===undefined&&<div role="alert">{error}<button onClick={()=>write(failed.id,failed.task)}>Retry</button><button onClick={()=>retry(undefined)}>Cancel</button></div>}
+      {!rows.length&&<section className={s.empty}>
+        <ClipboardCheck/>
+        <h2>{home?"No pending tasks":!tasks.length?"No tasks yet":"No matching tasks"}</h2>
+        {!home&&(query||hidden.length>0||view!=="All Tasks")&&<button onClick={()=>{hide([]);navigate("All Tasks")}}>Show all tasks</button>}
+        {!tasks.length&&<button onClick={()=>edit(null)}>Add your first task</button>}
+      </section>}
+      {rows.map((t,i)=><div key={t.id}>
+        {rows[i-1]?.date.slice(0,7)!==t.date.slice(0,7)&&<h3>{pretty(t.date,{month:"long",year:"numeric"})}</h3>}
+        <TaskRow task={t} today={today} expanded={focus===t.id} open={()=>select(focus===t.id?"":t.id)}
+          toggle={()=>toggle(t)} edit={()=>edit(t)} remove={()=>{if(confirm("Delete “"+t.title+"”?"))write(t.id)}}/>
+      </div>)}
+      {home&&<Sources state={sources}/>}</>}</main>
+    {draft!==undefined&&<TaskForm task={draft??undefined} date={view==="Unscheduled"?"":today} error={error} close={()=>{edit(undefined);retry(undefined)}} save={t=>write(t.id,t)}/>}
+  </div>
+}
+
+
+
+
