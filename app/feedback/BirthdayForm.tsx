@@ -65,7 +65,7 @@ export default function Birthday({send,status,error}:{send:(e:FormEvent<HTMLForm
             {q===9&&<p>Illustrative previews of the design options</p>}
             <fieldset disabled={status==="sending"}>
               <legend>{q}. {title} {required&&<em>Required</em>}{q===13&&<em>Select all that apply</em>}</legend>
-              {!options.length?<input aria-label={title} type="text" name={key} maxLength={q===15?100:500} placeholder="Optional"/>:
+              {q===14?<textarea aria-label={title} name={key} rows={4} maxLength={1000} placeholder="Share one change or idea (optional)"/>:!options.length?<input aria-label={title} type="text" name={key} maxLength={q===15?100:500} placeholder="Optional"/>:
               <div className={illustrated?s.gallery:s.choices}>
                 {options.map((option,i)=>{
                   const sample=illustrated&&option!=="No preference"&&option!=="Don't mind";

@@ -69,9 +69,8 @@
     bottom: max(10%, calc(env(safe-area-inset-bottom) + 1rem));
     margin: 0;
     text-align: center;
-    font: 400 clamp(1rem, 1.6vw, 1.5rem)/1.4 var(--font-geist-sans), sans-serif;
-    letter-spacing: .045em;
-    color: #e3eaff;
-    text-shadow: 0 0 18px #668aff66;
+    font: 300 clamp(.8125rem, 1vw, .9375rem)/1.4 -apple-system, BlinkMacSystemFont, var(--font-geist-sans), sans-serif;
+    letter-spacing: .012em;
+    color: #dce3f5cc;
     opacity: 0;
   }

@@ -1,5 +1,6 @@
 import {createCipheriv,createDecipheriv,createHmac,randomBytes,timingSafeEqual} from "node:crypto";
-import {manageFeedback} from "../../feedback/store";
+import {manageFeedback,request} from "../../feedback/store";
+import {validate,type Task} from "../tasks";
 import {mkdirSync} from "node:fs";
 import {NextRequest,NextResponse} from "next/server";
 import {fetchItems,InputError} from "./api";
@@ -38,7 +39,7 @@ export async function POST(req:NextRequest){
   const cookie=req.cookies.get("phq")?.value||"";
   const expiry=cookie.split(".")[0];
   try{
-    const {action,password,id,config,proof,name,before,closed}=await req.json();
+    const {action,password,id,config,proof,name,before,closed,task}=await req.json();
     if(action==="login"||action==="logout"){
       const login=action==="login";
       if(login&&(typeof password!=="string"||!equal(password,token)))return reply({error:"Invalid owner token."},401);
@@ -48,6 +49,16 @@ export async function POST(req:NextRequest){
     }
     if(!(Number(expiry)>Date.now()&&equal(cookie,session(expiry))))return reply({error:"Sign in to access REST sources."},401);
     if(["feedback-list","feedback-state","feedback-responses"].includes(action))return reply(await manageFeedback(action,id,before,closed));
+    if(action==="tasks-list")return reply(await request<Task[]>("admin_tasks?select=*&order=id"));
+    if(["tasks-save","tasks-import","tasks-delete"].includes(action)){
+      if(typeof id!=="string"||!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id))throw new InputError("Invalid task ID.");
+      if(action==="tasks-delete")await request("admin_tasks?id=eq."+id,"DELETE");
+      else {
+        if(task?.id!==id||validate(task))throw new InputError("Invalid task.");
+        await request("admin_tasks","POST",task,"return=representation,resolution="+(action==="tasks-import"?"ignore":"merge")+"-duplicates");
+      }
+      return reply({ok:true});
+    }
     const seal=(data:RecordData)=>{
       const iv=randomBytes(12);
       const cipher=createCipheriv("aes-256-gcm",key,iv);

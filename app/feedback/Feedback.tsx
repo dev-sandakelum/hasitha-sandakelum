@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import NotFound from "@/components/NotFound";
 import FlowLoader from "@/components/FlowLoader";
 import { birthdayId } from "./birthday";
 import Birthday from "./BirthdayForm";
@@ -11,9 +11,7 @@ import { submitFeedback } from "./actions";
 import s from "./feedback.module.css";
 import birthdayStyles from "./birthday.module.css";
 
-export default function Feedback() {
-  const ids = useSearchParams().getAll("id");
-  const id = ids.length === 0 ? "example" : ids.length === 1 ? ids[0] : "";
+export default function Feedback({ id }: { id: string }) {
   return <ResponseForm key={id} id={id} />;
 }
 
@@ -49,14 +47,12 @@ function ResponseForm({ id }: { id: string }) {
 
   if (loading && (form || id === birthdayId)) return <FlowLoader activeMs={2500} />;
   const birthday = id === birthdayId;
+  if (!birthday && !form) return <NotFound form />;
   const theme = birthday ? birthdayStyles : s;
   return <main className={theme.page}>
     <section className={theme.sheet}>
       <header className={s.author}><span aria-hidden />Hasitha Sandakelum</header>
-      {birthday ? <Birthday send={send} status={status} error={error} /> : !form ? <>
-        <h1>Form not found</h1>
-        <Link href="/feedback?id=example">Open the example form</Link>
-      </> : status === "sent" ? <div role="status">
+      {!form ? <Birthday send={send} status={status} error={error} /> : status === "sent" ? <div role="status">
         <h1>Thanks for your feedback.</h1>
         <Link href="/">Back to portfolio</Link>
       </div> : <>

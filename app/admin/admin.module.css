@@ -93,6 +93,34 @@
 .sourceCard{border:1px solid var(--line);padding:20px;border-radius:12px;min-width:0;overflow-wrap:anywhere}
 .sourceCard fieldset{display:grid;gap:14px;min-width:0}
 .sourceCard p{color:var(--muted);margin-top:8px}
+.cvPage{max-width:1320px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;align-items:start}
+.cvPage header{grid-column:1/-1}
+.cvControls{display:grid;gap:18px;min-width:0}
+.cvPreview{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cvPreview>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:16px 18px;flex-wrap:wrap}
+.cvPreview a{color:var(--accent);font-weight:500}
+.cvPreview iframe{display:block;width:100%;height:clamp(470px,75dvh,900px);border:0;background:#f4f5fa}
+@media(max-width:960px){.cvPage{grid-template-columns:minmax(0,1fr)}.cvPreview iframe{height:65dvh}}
+.cvPage header{margin:0 0 8px}
+.cvCurrent,.cvLogin,.cvActions,.cvFile,.cvPublish,.cvActions a{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.cvCurrent,.cvPublish{justify-content:space-between}
+.cvCurrent,.cvLogin{padding:22px;border:1px solid var(--line);border-radius:12px}
+.cvFile{flex-wrap:nowrap}
+.cvFile>svg,.cvPicker>svg{width:42px;height:42px;padding:10px;background:#eeedff;color:var(--accent);border-radius:10px}
+.cvPage p,.cvPicker span,.cvPublish span{color:var(--muted)}
+.cvActions a{gap:8px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-weight:500}
+.cvActions a:hover{background:#f4f5fa}
+.cvActions button{color:#af2648}
+.cvLogin{background:#f8f9fc}
+.cvLogin a{color:var(--accent);font-weight:600;margin-left:auto}
+.shell form .cvPicker{position:relative;justify-items:center;padding:28px 12px;border:1px dashed #bac1db;border-radius:10px;background:#fafbff;text-align:center}
+.cvPicker:hover,.cvPicker:focus-within{border-color:var(--accent);background:#f4f4ff}
+.cvPicker input{position:absolute;inset:0;height:100%;opacity:0;cursor:pointer}
+.cvPicker strong{max-width:100%;overflow-wrap:anywhere;margin-top:6px;font-weight:600}
+.cvPage button:disabled{opacity:.5;cursor:default}
+.cvPage [role=status]{color:#137351}
+@media(max-width:800px){.shell aside strong{grid-column:1/-1}.shell aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(94px,1fr));row-gap:4px}.shell aside button,.shell aside a{justify-content:center}.shell aside button span{margin:0}.shell aside a svg{display:none}}
+@media(max-width:540px){.cvCurrent,.cvLogin,.shell .cvPage form{padding:16px}.cvLogin a{margin-left:30px}.cvPublish button{width:100%}.cvActions{gap:6px}.cvActions a,.cvActions button{padding:8px}}
 .sourceCard .bar{margin-bottom:8px}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px}
 .notices details{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}

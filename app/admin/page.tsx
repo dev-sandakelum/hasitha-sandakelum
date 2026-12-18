@@ -2,16 +2,23 @@
 
 import { useEffect,useState } from "react";
 import FeedbackManager from "./FeedbackManager";
+import CvManager from "./CvManager";
 import { Sources, useSources } from "./sources/Sources";
-import { MessageSquare, Rss, Settings, House, ClipboardCheck, Plus, Search, Funnel, ArrowUpDown } from "lucide-react";
+import { MessageSquare, Rss, Settings, House, ClipboardCheck, Plus, Search, Funnel, ArrowUpDown, FileText } from "lucide-react";
 import { TaskForm, TaskRow } from "./components";
 import { categories, iso, pretty, type Task, type Category } from "./tasks";
 import s from "./admin.module.css";
 
 const key="personalhq.tasks.v1";
 const read=():Task[]=>JSON.parse(localStorage.getItem(key)??"[]");
+async function taskRequest(action:string,data:object={}){
+  const response=await fetch("/admin/sources",{method:"POST",headers:{"Content-Type":"application/json","X-PersonalHQ":"1"},body:JSON.stringify({action,...data})});
+  if(!response.ok)throw Error("Task request failed");
+  return response.json();
+}
 export default function AdminPage(){
   const sources=useSources();
+  const signedOut=sources.list===null;
   const [tasks,setTasks]=useState<Task[]>([]);
   const [today,setToday]=useState("");
   const [filters,setFilters]=useState(false);
@@ -25,23 +32,28 @@ export default function AdminPage(){
   const [offline,setOffline]=useState(false);
 
   useEffect(()=>{
-    function refresh(){
-      try{setTasks(read());setOffline(false)}catch{setOffline(true)}
+    let active=true;
+    async function refresh(){
       const now=iso(new Date());
       setToday(now);
+      try{
+        for(const task of read())await taskRequest("tasks-import",{id:task.id,task});
+        localStorage.removeItem(key);
+        const rows=await taskRequest("tasks-list");
+        if(active){setTasks(rows);setOffline(false)}
+      }catch{if(active){setTasks([]);setOffline(true)}}
     }
     function route(){
       const hash=location.hash.slice(1);
-      setView(hash==="feedback"?"Feedback":hash==="settings"?"Settings":hash==="home"?"Home":hash.startsWith("source/")?hash:"All Tasks");
+      setView(hash==="feedback"?"Feedback":hash==="cv"?"CV":hash==="settings"?"Settings":hash==="home"?"Home":hash.startsWith("source/")?hash:"All Tasks");
       search("");select("");setFilters(false);
     }
     queueMicrotask(()=>{refresh();route()});
     window.addEventListener("hashchange",route);
     window.addEventListener("storage",refresh);
     window.addEventListener("focus",refresh);
-    return ()=>{window.removeEventListener("hashchange",route);window.removeEventListener("storage",refresh);window.removeEventListener("focus",refresh)};
-  },[]);
-  if(offline)return <main>Tasks unavailable. <button onClick={()=>location.reload()}>Retry</button></main>;
+    return ()=>{active=false;window.removeEventListener("hashchange",route);window.removeEventListener("storage",refresh);window.removeEventListener("focus",refresh)};
+  },[signedOut]);
   if(!today)return null;
   const sourceId=view.startsWith("source/")?view.slice(7):"";
   const settings=view==="Settings";
@@ -59,7 +71,7 @@ export default function AdminPage(){
     }
   }).sort((a,b)=>(reverse?-1:1)*((a.date||"z")+a.start).localeCompare((b.date||"z")+b.start));
   function navigate(v:string){
-    const hash=v==="Feedback"?"feedback":v==="Settings"?"settings":v==="Home"?"home":v.startsWith("source/")?v:"tasks";
+    const hash=v==="Feedback"?"feedback":v==="CV"?"cv":v==="Settings"?"settings":v==="Home"?"home":v.startsWith("source/")?v:"tasks";
     if(location.hash!=="#"+hash)history.pushState(null,"","#"+hash);
     setView(v);search("");select("");setFilters(false);
   }
@@ -67,13 +79,10 @@ export default function AdminPage(){
     navigate("All Tasks");
     hide(hidden.filter(c=>c!==t.category));select(t.id);
   }
-  function write(id:string,task?:Task){
+  async function write(id:string,task?:Task){
     try{
-      const saved=read();
-      const next=saved.filter(t=>t.id!==id);
-      if(task)next.push(task);
-      localStorage.setItem(key,JSON.stringify(next));
-      setTasks(next);retry(undefined);
+      await taskRequest(task?"tasks-save":"tasks-delete",{id,task});
+      setTasks(await taskRequest("tasks-list"));retry(undefined);
       if(draft!==undefined&&task){edit(undefined);open(task)}
       if(!task)select("");
     }catch{retry({id,task})}
@@ -81,18 +90,20 @@ export default function AdminPage(){
   function toggle(t:Task){
     write(t.id,{...t,status:t.status==="Pending"?"Completed":"Pending"});
   }
-  const error=failed?"Could not save changes. Check browser storage.":"";
+  const error=failed?"Could not save changes. Check your connection and retry.":"";
   return <div className={s.shell}>
     <aside>
       <strong><ClipboardCheck/>PersonalHQ</strong>
       <button aria-pressed={home} onClick={()=>navigate("Home")}><House/>Home <span>{pending.length}</span></button>
-      <button aria-pressed={!home&&!settings&&!sourceId&&view!=="Feedback"} onClick={()=>navigate("All Tasks")}><ClipboardCheck/>To-do</button>
+      <button aria-pressed={!home&&!settings&&!sourceId&&view!=="Feedback"&&view!=="CV"} onClick={()=>navigate("All Tasks")}><ClipboardCheck/>To-do</button>
       <button aria-pressed={view==="Feedback"} onClick={()=>navigate("Feedback")}><MessageSquare/>Feedback</button>
+      <button aria-pressed={view==="CV"} onClick={()=>navigate("CV")}><FileText/>CV</button>
       {sources.list?.filter(x=>x.enabled).map(x=><a key={x.id} href={"#source/"+x.id} aria-current={sourceId===x.id?"page":undefined}><Rss/>{x.name}</a>)}
       <button aria-pressed={settings} onClick={()=>navigate("Settings")}><Settings/>Settings</button>
     </aside>
-    <main>{view==="Feedback"?<FeedbackManager/>:sourceId?<Sources key={sourceId} state={sources} sourceId={sourceId}/>:settings?<><header><h1>Settings</h1></header><Sources state={sources} settings/></>:<>
+    <main>{view==="Feedback"?<FeedbackManager/>:view==="CV"?<CvManager/>:sourceId?<Sources key={sourceId} state={sources} sourceId={sourceId}/>:settings?<><header><h1>Settings</h1></header><Sources state={sources} settings/></>:<>
       <header className={s.bar}><div><h1>{home?"Home":"To-Do List"}</h1><p>{home?pending.length+" pending tasks":"Manage, track, and prioritize your tasks and action items."}</p></div><button className={s.primary} onClick={()=>edit(null)}><Plus/>Add Task</button></header>
+      {offline&&<p role="alert">Tasks unavailable. Sign in through Settings, then <button onClick={()=>location.reload()}>retry</button>.</p>}
       {!home&&<>
         <div className={s.tools}>
           <nav>{["All Tasks","Today","Upcoming","Completed","Unscheduled"].map(v=><button key={v} aria-pressed={view===v} onClick={()=>navigate(v)}>{v}</button>)}</nav>
@@ -102,7 +113,7 @@ export default function AdminPage(){
         {!!hidden.length&&<button onClick={()=>hide([])}>Show all</button>}</div>}
       </>}
       {failed&&draft===undefined&&<div role="alert">{error}<button onClick={()=>write(failed.id,failed.task)}>Retry</button><button onClick={()=>retry(undefined)}>Cancel</button></div>}
-      {!rows.length&&<section className={s.empty}>
+      {!offline&&!rows.length&&<section className={s.empty}>
         <ClipboardCheck/>
         <h2>{home?"No pending tasks":!tasks.length?"No tasks yet":"No matching tasks"}</h2>
         {!home&&(query||hidden.length>0||view!=="All Tasks")&&<button onClick={()=>{hide([]);navigate("All Tasks")}}>Show all tasks</button>}

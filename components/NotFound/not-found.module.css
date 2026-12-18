@@ -1,0 +1,61 @@
+.page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 20px;
+  background: radial-gradient(ellipse at 50% 30%, #182853, transparent 64%), #070c1c;
+  color: #f4f5ff;
+  text-align: center;
+  font-family: var(--font-geist-sans), sans-serif;
+}
+
+.code {
+  display: flex;
+  align-items: center;
+  gap: .045em;
+  font-size: clamp(90px, 27vw, 204px);
+  font-weight: 600;
+  line-height: 1;
+  margin-bottom: .2em;
+}
+
+.code span {
+  position: relative;
+  width: .74em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: url("/flow-portrait.png") center top / cover;
+  box-shadow: 0 0 0 2px #adcaff80, 0 0 .32em #296aff70;
+}
+
+.code span::after {
+  content: "";
+  position: absolute;
+  inset: -10%;
+  border: 1px solid #94b5ff66;
+  border-radius: 50%;
+  background: radial-gradient(circle at 80% 10%, #ffda97 3%, transparent 3.5%);
+  animation: orbit 16s linear infinite;
+}
+
+@keyframes orbit { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .code span::after { animation: none; }
+}
+
+.page h1 { font-size: clamp(30px, 5vw, 44px); font-weight: 600; letter-spacing: -.04em; }
+.page p { color: #bcc6dd; max-width: 42ch; margin: 10px 0 28px; text-wrap: balance; }
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 10px;
+  padding: 13px 22px;
+  color: #10182c;
+  background: #ffda97;
+  font-weight: 600;
+}
+.back:hover { background: #ffe6b9; }
+.example { margin-top: 20px; color: #bcc6dd; text-decoration: underline; }

@@ -4,7 +4,7 @@ import { forms } from "./forms";
 
 export const catalog = [...forms, { id: birthdayId, title: "9th Batch Birthday Posts: Quick Feedback" }];
 
-async function request<T>(path: string, method = "GET", body?: object): Promise<T> {
+export async function request<T>(path: string, method = "GET", body?: object, preference = "return=representation"): Promise<T> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY;
   if (!url || !key) throw new Error("Supabase feedback storage is not configured.");
@@ -14,7 +14,7 @@ async function request<T>(path: string, method = "GET", body?: object): Promise<
     headers: {
       apikey: key,
       "Content-Type": "application/json",
-      Prefer: "return=representation",
+      Prefer: preference,
     },
     body: body && JSON.stringify(body),
     cache: "no-store",
