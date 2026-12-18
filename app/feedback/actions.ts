@@ -1,6 +1,6 @@
 "use server";
 
-import { mkdirSync } from "node:fs";
+import { saveFeedback } from "./store";
 import { birthdayId, birthdayAnswers } from "./birthday";
 import { forms } from "./forms";
 
@@ -19,22 +19,11 @@ export async function submitFeedback(data: FormData) {
     return "Enter a comment of up to 2,000 characters.";
 
   try {
-    const sqlite = process.getBuiltinModule("node:sqlite") as typeof import("node:sqlite");
-    mkdirSync(".personalhq", { recursive: true, mode: 0o700 });
-    const db = new sqlite.DatabaseSync(".personalhq/feedback.sqlite");
-    try {
-      db.exec(`CREATE TABLE IF NOT EXISTS responses (
-        id INTEGER PRIMARY KEY, form_id TEXT NOT NULL, rating INTEGER NOT NULL,
-        message TEXT NOT NULL, received_at TEXT DEFAULT CURRENT_TIMESTAMP
-      )`);
-      db.prepare("INSERT INTO responses (form_id, rating, message) VALUES (?, ?, ?)")
-        .run(id, rating, message.trim());
-    } finally {
-      db.close();
-    }
-    return null;
+    const saved = await saveFeedback(id, rating, message.trim());
+    return saved ? null : "This form is closed.";
   } catch {
     return "Your feedback could not be saved. Please try again.";
   }
 }
+
 

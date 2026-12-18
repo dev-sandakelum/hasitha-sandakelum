@@ -29,28 +29,25 @@
 .sheet p { color: #ffb8b8; margin-top: 12px; }
 
 
-@media (forced-colors: none) {
-  html:has(.author), .sheet textarea {
-    scrollbar-color: #93aaff #080f28;
-    scrollbar-width: thin;
-  }
-
-  @supports selector(::-webkit-scrollbar) {
-    html:has(.author), .sheet textarea {
-      scrollbar-color: auto;
-      scrollbar-width: auto;
-    }
-    html:has(.author)::-webkit-scrollbar, .sheet textarea::-webkit-scrollbar {
-      width: 12px;
-      background: #080f28;
-    }
-    html:has(.author)::-webkit-scrollbar-thumb, .sheet textarea::-webkit-scrollbar-thumb {
-      border: 3px solid #080f28;
-      border-radius: 12px;
-      background: linear-gradient(#9edcff, #808fff 55%, #a68aff);
-    }
-    html:has(.author)::-webkit-scrollbar-thumb:hover, .sheet textarea::-webkit-scrollbar-thumb:hover {
-      background: #c4d6ff;
+@supports (animation-timeline: scroll()) {
+  @media (forced-colors: none) {
+    html:has(.author) { scrollbar-width: none; }
+    .author::after {
+      content: "";
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 10;
+      height: 3px;
+      pointer-events: none;
+      background: linear-gradient(90deg, #9edcff, #808fff 55%, #a68aff);
+      transform: scaleX(0);
+      transform-origin: left;
+      animation: feedbackScroll linear both;
+      animation-timeline: scroll(root block);
     }
   }
+}
+@keyframes feedbackScroll {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }

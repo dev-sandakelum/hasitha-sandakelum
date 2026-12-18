@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect,useState } from "react";
+import FeedbackManager from "./FeedbackManager";
 import { Sources, useSources } from "./sources/Sources";
-import { Rss, Settings, House, ClipboardCheck, Plus, Search, Funnel, ArrowUpDown } from "lucide-react";
+import { MessageSquare, Rss, Settings, House, ClipboardCheck, Plus, Search, Funnel, ArrowUpDown } from "lucide-react";
 import { TaskForm, TaskRow } from "./components";
 import { categories, iso, pretty, type Task, type Category } from "./tasks";
 import s from "./admin.module.css";
@@ -31,7 +32,7 @@ export default function AdminPage(){
     }
     function route(){
       const hash=location.hash.slice(1);
-      setView(hash==="settings"?"Settings":hash==="home"?"Home":hash.startsWith("source/")?hash:"All Tasks");
+      setView(hash==="feedback"?"Feedback":hash==="settings"?"Settings":hash==="home"?"Home":hash.startsWith("source/")?hash:"All Tasks");
       search("");select("");setFilters(false);
     }
     queueMicrotask(()=>{refresh();route()});
@@ -58,7 +59,7 @@ export default function AdminPage(){
     }
   }).sort((a,b)=>(reverse?-1:1)*((a.date||"z")+a.start).localeCompare((b.date||"z")+b.start));
   function navigate(v:string){
-    const hash=v==="Settings"?"settings":v==="Home"?"home":v.startsWith("source/")?v:"tasks";
+    const hash=v==="Feedback"?"feedback":v==="Settings"?"settings":v==="Home"?"home":v.startsWith("source/")?v:"tasks";
     if(location.hash!=="#"+hash)history.pushState(null,"","#"+hash);
     setView(v);search("");select("");setFilters(false);
   }
@@ -85,11 +86,12 @@ export default function AdminPage(){
     <aside>
       <strong><ClipboardCheck/>PersonalHQ</strong>
       <button aria-pressed={home} onClick={()=>navigate("Home")}><House/>Home <span>{pending.length}</span></button>
-      <button aria-pressed={!home&&!settings&&!sourceId} onClick={()=>navigate("All Tasks")}><ClipboardCheck/>To-do</button>
+      <button aria-pressed={!home&&!settings&&!sourceId&&view!=="Feedback"} onClick={()=>navigate("All Tasks")}><ClipboardCheck/>To-do</button>
+      <button aria-pressed={view==="Feedback"} onClick={()=>navigate("Feedback")}><MessageSquare/>Feedback</button>
       {sources.list?.filter(x=>x.enabled).map(x=><a key={x.id} href={"#source/"+x.id} aria-current={sourceId===x.id?"page":undefined}><Rss/>{x.name}</a>)}
       <button aria-pressed={settings} onClick={()=>navigate("Settings")}><Settings/>Settings</button>
     </aside>
-    <main>{sourceId?<Sources key={sourceId} state={sources} sourceId={sourceId}/>:settings?<><header><h1>Settings</h1></header><Sources state={sources} settings/></>:<>
+    <main>{view==="Feedback"?<FeedbackManager/>:sourceId?<Sources key={sourceId} state={sources} sourceId={sourceId}/>:settings?<><header><h1>Settings</h1></header><Sources state={sources} settings/></>:<>
       <header className={s.bar}><div><h1>{home?"Home":"To-Do List"}</h1><p>{home?pending.length+" pending tasks":"Manage, track, and prioritize your tasks and action items."}</p></div><button className={s.primary} onClick={()=>edit(null)}><Plus/>Add Task</button></header>
       {!home&&<>
         <div className={s.tools}>
@@ -115,6 +117,7 @@ export default function AdminPage(){
     {draft!==undefined&&<TaskForm task={draft??undefined} date={view==="Unscheduled"?"":today} error={error} close={()=>{edit(undefined);retry(undefined)}} save={t=>write(t.id,t)}/>}
   </div>
 }
+
 
 
 

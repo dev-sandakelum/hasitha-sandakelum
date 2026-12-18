@@ -1,4 +1,5 @@
 import {createCipheriv,createDecipheriv,createHmac,randomBytes,timingSafeEqual} from "node:crypto";
+import {manageFeedback} from "../../feedback/store";
 import {mkdirSync} from "node:fs";
 import {NextRequest,NextResponse} from "next/server";
 import {fetchItems,InputError} from "./api";
@@ -37,7 +38,7 @@ export async function POST(req:NextRequest){
   const cookie=req.cookies.get("phq")?.value||"";
   const expiry=cookie.split(".")[0];
   try{
-    const {action,password,id,config,proof,name}=await req.json();
+    const {action,password,id,config,proof,name,before,closed}=await req.json();
     if(action==="login"||action==="logout"){
       const login=action==="login";
       if(login&&(typeof password!=="string"||!equal(password,token)))return reply({error:"Invalid owner token."},401);
@@ -46,6 +47,7 @@ export async function POST(req:NextRequest){
       return res;
     }
     if(!(Number(expiry)>Date.now()&&equal(cookie,session(expiry))))return reply({error:"Sign in to access REST sources."},401);
+    if(["feedback-list","feedback-state","feedback-responses"].includes(action))return reply(await manageFeedback(action,id,before,closed));
     const seal=(data:RecordData)=>{
       const iv=randomBytes(12);
       const cipher=createCipheriv("aes-256-gcm",key,iv);
@@ -125,6 +127,7 @@ export async function POST(req:NextRequest){
     }finally{db.close()}
   }catch(e){return reply({error:e instanceof InputError?e.message:"Request failed. Check the connection and retry."},400)}
 }
+
 
 
 
