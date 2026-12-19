@@ -64,7 +64,6 @@ html:has(.site) {
 .brand,
 .headerActions,
 .actions,
-.ambassador,
 .location,
 .skills .wrap,
 .skills ul,
@@ -254,23 +253,6 @@ html:has(.site) {
     linear-gradient(90deg, transparent, black 24%, black 88%, transparent),
     linear-gradient(transparent, black 13%, black 74%, transparent);
   mask-composite: intersect;
-}
-.ambassador {
-  position: absolute;
-  bottom: 15%;
-  right: 0;
-  z-index: 3;
-  background: #101f3ad9;
-  backdrop-filter: blur(16px);
-  padding: 12px 16px;
-  border: 1px solid #9ebfff55;
-  border-radius: 14px;
-  font-size: 15px;
-}
-.ambassador small {
-  display: block;
-  color: #bfd7ff;
-  font-size: 14px;
 }
 .waves {
   position: absolute;
@@ -735,9 +717,6 @@ html:has(.site) {
   .projectInfo {
     padding: 20px 20px 75px;
   }
-  .ambassador {
-    bottom: 11%;
-  }
   .actions a {
     padding: 0 12px;
   }
@@ -771,9 +750,6 @@ html:has(.site) {
     width: min(101vw, 464px);
     height: min(96vw, 432px);
     margin-top: -20px;
-  }
-  .ambassador {
-    bottom: 38px;
   }
   .waves {
     height: min(104vw, 465px);

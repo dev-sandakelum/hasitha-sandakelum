@@ -216,22 +216,6 @@ export default function Portfolio() {
                 alt="Hasitha wearing a white blazer"
               />
             </div>
-            <a
-              className={s.ambassador}
-              onClick={() => setFilter("All")}
-              href="#volunteering"
-            >
-              <Image
-                src={base + "microsoft.svg"}
-                width={28}
-                height={28}
-                alt=""
-              />
-              <span>
-                <strong>Student Ambassador</strong>
-                <small>Microsoft · Associate</small>
-              </span>
-            </a>
           </div>
           <svg
             className={s.waves}
