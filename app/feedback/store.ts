@@ -33,9 +33,9 @@ export async function isClosed(id: string) {
   return row.closed;
 }
 
-export function saveFeedback(id: string, rating: number, message: string) {
-  return request<boolean>("rpc/submit_feedback", "POST", {
-    p_form: id, p_rating: rating, p_message: message,
+export function saveFeedback(id: string, rating: number, message: string, session: string) {
+  return request<boolean>("rpc/submit_session_feedback", "POST", {
+    p_form: id, p_rating: rating, p_message: message, p_session: session,
   });
 }
 

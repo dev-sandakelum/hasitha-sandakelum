@@ -23,6 +23,7 @@ export default function AdminPage(){
   const [today,setToday]=useState("");
   const [filters,setFilters]=useState(false);
   const [view,setView]=useState("All Tasks");
+  const [responseForm,setResponseForm]=useState("");
   const [query,search]=useState("");
   const [hidden,hide]=useState<Category[]>([]);
   const [reverse,sort]=useState(false);
@@ -45,6 +46,9 @@ export default function AdminPage(){
     }
     function route(){
       const hash=location.hash.slice(1);
+      const responses=hash.match(/^feedback\/([\w-]+)\/responses$/);
+      setResponseForm(responses?.[1]??"");
+      if(responses){setView("Feedback");return}
       setView(hash==="feedback"?"Feedback":hash==="cv"?"CV":hash==="settings"?"Settings":hash==="home"?"Home":hash.startsWith("source/")?hash:"All Tasks");
       search("");select("");setFilters(false);
     }
@@ -71,6 +75,7 @@ export default function AdminPage(){
     }
   }).sort((a,b)=>(reverse?-1:1)*((a.date||"z")+a.start).localeCompare((b.date||"z")+b.start));
   function navigate(v:string){
+    setResponseForm("");
     const hash=v==="Feedback"?"feedback":v==="CV"?"cv":v==="Settings"?"settings":v==="Home"?"home":v.startsWith("source/")?v:"tasks";
     if(location.hash!=="#"+hash)history.pushState(null,"","#"+hash);
     setView(v);search("");select("");setFilters(false);
@@ -101,7 +106,7 @@ export default function AdminPage(){
       {sources.list?.filter(x=>x.enabled).map(x=><a key={x.id} href={"#source/"+x.id} aria-current={sourceId===x.id?"page":undefined}><Rss/>{x.name}</a>)}
       <button aria-pressed={settings} onClick={()=>navigate("Settings")}><Settings/>Settings</button>
     </aside>
-    <main>{view==="Feedback"?<FeedbackManager/>:view==="CV"?<CvManager/>:sourceId?<Sources key={sourceId} state={sources} sourceId={sourceId}/>:settings?<><header><h1>Settings</h1></header><Sources state={sources} settings/></>:<>
+    <main>{view==="Feedback"?<FeedbackManager responseForm={responseForm}/>:view==="CV"?<CvManager/>:sourceId?<Sources key={sourceId} state={sources} sourceId={sourceId}/>:settings?<><header><h1>Settings</h1></header><Sources state={sources} settings/></>:<>
       <header className={s.bar}><div><h1>{home?"Home":"To-Do List"}</h1><p>{home?pending.length+" pending tasks":"Manage, track, and prioritize your tasks and action items."}</p></div><button className={s.primary} onClick={()=>edit(null)}><Plus/>Add Task</button></header>
       {offline&&<p role="alert">Tasks unavailable. Sign in through Settings, then <button onClick={()=>location.reload()}>retry</button>.</p>}
       {!home&&<>

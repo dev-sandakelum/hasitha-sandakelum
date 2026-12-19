@@ -19,6 +19,8 @@
 .scale input { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; opacity: 0; }
 .scale span, .sheet textarea { display: block; background: #ffffff08; border: 1px solid #414769; padding: 12px; border-radius: 10px; }
 .scale span { text-align: center; }
+.scale span { transition:background-color .2s ease,border-color .2s ease,transform .18s ease; }
+.scale label:active span { transform:scale(.95); }
 .scale label:hover span { background: #21274c; }
 .scale input:checked + span { background: #343fb0; border-color: #95acff; }
 .scale input:focus-visible + span { outline: 2px solid white; outline-offset: 3px; }
@@ -26,6 +28,9 @@
 .sheet textarea { width: 100%; margin-top: 10px; resize: vertical; }
 .sheet button { background: #cedaff; color: #07113c; font-weight: 600; padding: 13px 20px; border-radius: 10px; margin-top: 24px; cursor: pointer; width: 100%; }
 .sheet button:hover { background: #e3eaff; }
+.sheet button { transition:background-color .2s ease,transform .18s ease; }
+.sheet button:active { transform:scale(.99); }
+.sheet button:focus-visible { outline:2px solid #adbfff; outline-offset:3px; }
 .sheet p { color: #ffb8b8; margin-top: 12px; }
 
 
@@ -50,4 +55,7 @@
 @keyframes feedbackScroll {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scale span,.sheet button { transition:none; }
 }

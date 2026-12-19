@@ -1,8 +1,32 @@
 "use server";
 
-import { saveFeedback } from "./store";
+import { catalog, request, saveFeedback } from "./store";
+import { cookies } from "next/headers";
+import { createHash, randomUUID } from "node:crypto";
 import { birthdayId, birthdayAnswers } from "./birthday";
 import { forms } from "./forms";
+
+function sessionHash(id: string, token: string) {
+  return createHash("sha256").update(id + ":" + token).digest("hex");
+}
+
+export async function feedbackSubmitted(id: string) {
+  if (!catalog.some(form => form.id === id)) throw Error("Unknown form");
+  const jar = await cookies();
+  const token = jar.get("feedback-session")?.value;
+  if (!token) {
+    jar.set("feedback-session", randomUUID(), {
+      httpOnly: true, sameSite: "lax", path: "/feedback",
+      secure: process.env.NODE_ENV === "production",
+    });
+    return false;
+  }
+  const rows = await request<{id:number}[]>(
+    "feedback_responses?select=id&limit=1&form_id=eq." + encodeURIComponent(id) +
+    "&session_hash=eq." + sessionHash(id, token)
+  );
+  return rows.length > 0;
+}
 
 export async function submitFeedback(data: FormData) {
   const id = data.get("id");
@@ -19,7 +43,9 @@ export async function submitFeedback(data: FormData) {
     return "Enter a comment of up to 2,000 characters.";
 
   try {
-    const saved = await saveFeedback(id, rating, message.trim());
+    const token = (await cookies()).get("feedback-session")?.value;
+    if (!token) return "Enable cookies and reload this form to submit feedback.";
+    const saved = await saveFeedback(id, rating, message.trim(), sessionHash(id, token));
     return saved ? null : "This form is closed.";
   } catch {
     return "Your feedback could not be saved. Please try again.";

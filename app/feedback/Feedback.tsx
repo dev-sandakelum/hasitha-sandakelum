@@ -7,7 +7,7 @@ import FlowLoader from "@/components/FlowLoader";
 import { birthdayId } from "./birthday";
 import Birthday from "./BirthdayForm";
 import { forms } from "./forms";
-import { submitFeedback } from "./actions";
+import { feedbackSubmitted, submitFeedback } from "./actions";
 import s from "./feedback.module.css";
 import birthdayStyles from "./birthday.module.css";
 
@@ -18,17 +18,29 @@ export default function Feedback({ id }: { id: string }) {
 function ResponseForm({ id }: { id: string }) {
   const form = forms.find(entry => entry.id === id);
   const [loading, setLoading] = useState(true);
+  const [session, setSession] = useState<"checking"|"ready"|"failed">("checking");
   const [status, setStatus] = useState<"ready" | "sending" | "sent">("ready");
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let active = true;
+    const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("feedback:"+id) : null;
+    if (channel) channel.onmessage = () => setStatus("sent");
+    const check = () => feedbackSubmitted(id);
+    const pending = navigator.locks ? navigator.locks.request("feedback-session", check) : check();
+    pending.then(sent => {
+      if (!active) return;
+      if (sent) setStatus("sent");
+      setSession("ready");
+    }).catch(() => { if (active) setSession("failed"); });
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const timer = setTimeout(() => setLoading(false), reduced ? 0 : 3500);
-    return () => clearTimeout(timer);
-  }, []);
+    return () => { active = false; channel?.close(); clearTimeout(timer); };
+  }, [id]);
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (status !== "ready") return;
     const data = new FormData(event.currentTarget);
     setStatus("sending");
     setError("");
@@ -36,6 +48,11 @@ function ResponseForm({ id }: { id: string }) {
       const problem = await submitFeedback(data);
       if (!problem) {
         setStatus("sent");
+        if (typeof BroadcastChannel !== "undefined") {
+          const channel = new BroadcastChannel("feedback:"+id);
+          channel.postMessage("sent");
+          channel.close();
+        }
         return;
       }
       setError(problem);
@@ -45,10 +62,14 @@ function ResponseForm({ id }: { id: string }) {
     setStatus("ready");
   }
 
-  if (loading && (form || id === birthdayId)) return <FlowLoader activeMs={2500} />;
+  if (loading || session === "checking") return <FlowLoader activeMs={2500} />;
   const birthday = id === birthdayId;
   if (!birthday && !form) return <NotFound form />;
   const theme = birthday ? birthdayStyles : s;
+  if (session === "failed") return <main className={theme.page}><section className={theme.sheet}>
+    <p role="alert">Could not check your submission. Please try again.</p>
+    <button onClick={()=>location.reload()}>Retry</button>
+  </section></main>;
   return <main className={theme.page}>
     <section className={theme.sheet}>
       <header className={s.author}><span aria-hidden />Hasitha Sandakelum</header>

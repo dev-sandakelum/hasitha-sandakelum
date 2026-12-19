@@ -25,7 +25,7 @@ export default function FlowLoader({
           <div data-portrait className={styles.portrait} />
         </div>
         <p data-subtitle className={styles.subtitle}>
-          Hasitha Sandakelum is here
+          Hasitha Sandakelum here
         </p>
       </div>
     </div>
