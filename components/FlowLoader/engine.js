@@ -323,7 +323,8 @@ export function mountFlow(flow, activeMs, pauseMs) {
   // A single clock drives all stages. Crossing into the loop preserves
   // the current wave position and angular velocity.
   let elapsed = 0, frame;
-  let progress = 0;
+  const continuous = !Number.isFinite(activeMs);
+  let progress = continuous ? 1 : 0;
   function render() {
     if (!w || !h || !layers.length) return;
     const p = progress;
@@ -379,8 +380,9 @@ export function mountFlow(flow, activeMs, pauseMs) {
       timer = setTimeout(sync, cycle - time);
       return;
     }
-    progress = reduced.matches ? 1 : Math.min(1, time / Math.min(introMs, activeMs), (activeMs + exit - time) / exit);
+    progress = continuous || reduced.matches ? 1 : Math.min(1, time / Math.min(introMs, activeMs), (activeMs + exit - time) / exit);
     render();
+    if (reduced.matches && continuous) return;
     if (reduced.matches) timer = setTimeout(sync, activeMs - time);
     else frame = requestAnimationFrame(sync);
   }

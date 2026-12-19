@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import NotFound from "@/components/NotFound";
-import FlowLoader from "@/components/FlowLoader";
+import { PageLoader } from "@/components/FlowLoader";
 import { birthdayId } from "./birthday";
 import Birthday from "./BirthdayForm";
 import { forms } from "./forms";
@@ -17,7 +17,6 @@ export default function Feedback({ id }: { id: string }) {
 
 function ResponseForm({ id }: { id: string }) {
   const form = forms.find(entry => entry.id === id);
-  const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<"checking"|"ready"|"failed">("checking");
   const [status, setStatus] = useState<"ready" | "sending" | "sent">("ready");
   const [error, setError] = useState("");
@@ -33,9 +32,7 @@ function ResponseForm({ id }: { id: string }) {
       if (sent) setStatus("sent");
       setSession("ready");
     }).catch(() => { if (active) setSession("failed"); });
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timer = setTimeout(() => setLoading(false), reduced ? 0 : 3500);
-    return () => { active = false; channel?.close(); clearTimeout(timer); };
+    return () => { active = false; channel?.close(); };
   }, [id]);
 
   async function send(event: FormEvent<HTMLFormElement>) {
@@ -62,7 +59,6 @@ function ResponseForm({ id }: { id: string }) {
     setStatus("ready");
   }
 
-  if (loading || session === "checking") return <FlowLoader activeMs={2500} />;
   const birthday = id === birthdayId;
   if (!birthday && !form) return <NotFound form />;
   const theme = birthday ? birthdayStyles : s;
@@ -71,7 +67,8 @@ function ResponseForm({ id }: { id: string }) {
     <button onClick={()=>location.reload()}>Retry</button>
   </section></main>;
   return <main className={theme.page}>
-    <section className={theme.sheet}>
+    <PageLoader pending={session === "checking"}/>
+    <section className={theme.sheet} inert={session === "checking"}>
       <header className={s.author}><span aria-hidden />Hasitha Sandakelum</header>
       {!form ? <Birthday send={send} status={status} error={error} /> : status === "sent" ? <div role="status">
         <h1>Thanks for your feedback.</h1>
