@@ -2,7 +2,8 @@
 import { useState, useEffect, useRef } from "react";
 import { FileText, PenLine, Eye, Copy } from "lucide-react";
 import tools from "./blocks.module.css";
-import { maxBytes, uploadedImage } from "../blogs/images";
+import { uploadedImage } from "../blogs/images";
+import { useImageUpload } from "./ImageUpload";
 import BlockEditor from "./BlockEditor";
 import Article from "../blogs/Article";
 import type { Post } from "../blogs/store";
@@ -28,6 +29,7 @@ const views = { Details: FileText, Editor: PenLine, Preview: Eye };
 type View = keyof typeof views;
 
 export default function BlogManager() {
+  const { uploadImage, indicator } = useImageUpload();
   const [dock, setDock] = useState<HTMLFieldSetElement | null>(null);
   const [posts, list] = useState<Post[] | null>(null);
   const [post, edit] = useState<Post | null>(null);
@@ -120,27 +122,20 @@ export default function BlogManager() {
   function upload(file: File, inline?: (src: string, alt: string) => void) {
     if (!post) return;
     void run(async () => {
-      if (file.size > maxBytes) throw Error("Choose an image up to 4 MB.");
-      notify("Uploading image…");
-      const res = await fetch("/admin/blog-image?post=" + post.id, {
-        method: "POST",
-        headers: { "X-PersonalHQ": "1" },
-        body: file,
-      });
-      const data = await res.json();
-      if (!res.ok) throw Error(data.error || "Upload failed. Please retry.");
+      const src = await uploadImage("/admin/blog-image?post=" + post.id, file, "src");
       if (inline) {
         const alt = file.name
           .replace(/\.[^.]+$/, "")
           .replace(/[^\p{L}\p{N} _-]/gu, "");
-        inline(data.src, alt);
-      } else edit({ ...post, cover: data.src });
+        inline(src, alt);
+      } else edit({ ...post, cover: src });
       change(true);
       notify("Image uploaded. Save or publish to keep the change.");
     });
   }
   return (
     <div className={s.workspace}>
+      {indicator}
       {post && (
         <fieldset
           className={s.dock}

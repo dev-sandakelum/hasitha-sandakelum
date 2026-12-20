@@ -1,0 +1,60 @@
+.indicator {
+  --tone: #5753ee;
+  position: fixed;
+  z-index: 30;
+  right: clamp(12px, 2vw, 28px);
+  bottom: max(20px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(330px, calc(100vw - 24px));
+  padding: 14px 16px;
+  border: 1px solid #dee2ef;
+  border-radius: 15px;
+  background: white;
+  box-shadow: 0 8px 32px #19234a1c, 0 2px 5px #19234a09;
+  overflow: hidden;
+  animation: arrive .24s ease-out;
+}
+.indicator[data-phase="uploading"] { pointer-events: none; }
+.indicator[data-phase="uploading"]::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  width: 55%;
+  background: linear-gradient(90deg, transparent, var(--tone), #9a85ff, transparent);
+  animation: sweep 1.35s ease-in-out infinite;
+}
+.indicator[data-phase="done"] { --tone: #087956; }
+.indicator[data-phase="error"] { --tone: #bd304f; }
+.indicator > span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--tone) 10%, white);
+  color: var(--tone);
+}
+.indicator[data-phase="uploading"] span svg { animation: lift 1.1s ease-in-out infinite alternate; }
+.indicator[data-phase="done"] span svg { animation: arrive .2s ease-out; }
+.indicator > div { flex: 1; min-width: 0; }
+.indicator strong { color: #161e38; font-size: 14px; font-weight: 600; }
+.indicator small {
+  display: block;
+  color: #626c84;
+  font-size: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.indicator button[aria-label] { padding: 6px; border: 0; color: #626c84; }
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(185%); } }
+@keyframes lift { from { transform: translateY(2px); } to { transform: translateY(-3px); } }
+@keyframes arrive { from { opacity: 0; transform: translateY(7px); } }
+@media (prefers-reduced-motion: reduce) {
+  .indicator, .indicator[data-phase] span svg, .indicator[data-phase]::after { animation: none; }
+}

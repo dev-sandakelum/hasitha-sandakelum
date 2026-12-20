@@ -12,6 +12,7 @@ import {
   definition,
 } from "../feedback/model";
 import FeedbackPreview from "./FeedbackPreview";
+import { useImageUpload } from "./ImageUpload";
 import FeedbackBlocks, { icons, newBlock } from "./FeedbackBlocks";
 import s from "./feedbackEditor.module.css";
 import blog from "../blogs/blog.module.css";
@@ -34,6 +35,7 @@ export default function FeedbackEditor({ initial, start, close, save }: Props) {
   const [blocks, setBlocks] = useState(() => parse(initial.draft.source));
   const [syntax, setSyntax] = useState("");
   const [busy, setBusy] = useState(false);
+  const { uploadImage, indicator } = useImageUpload();
   const [error, setError] = useState("");
   const [notice, notify] = useState("");
   const pane = useRef<HTMLDivElement>(null);
@@ -134,18 +136,8 @@ export default function FeedbackEditor({ initial, start, close, save }: Props) {
     setError("");
     notify("");
     try {
-      if (file.size > 4194304) throw Error("Choose an image up to 4 MB.");
-      const result = await fetch("/admin/feedback-image?form=" + saved.id, {
-        method: "POST",
-        headers: { "x-personalhq": "1" },
-        body: file,
-      });
-      const data = await result.json().catch(() => null);
-      if (!result.ok || !data?.key)
-        throw Error(
-          data?.error || "Image upload failed. Check your session and retry.",
-        );
-      done(data.key);
+      const key = await uploadImage("/admin/feedback-image?form=" + saved.id, file, "key");
+      done(key);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -154,6 +146,7 @@ export default function FeedbackEditor({ initial, start, close, save }: Props) {
   }
   return (
     <div className={blog.workspace}>
+      {indicator}
       <fieldset disabled={busy} className={blog.dock} aria-label="Form tools">
         <div className={tools.palette}>
           {(Object.keys(views) as View[]).map((name) => {
