@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import NextLink from "next/link";
 import Link from "@/components/SiteLink";
 import NotFound from "@/components/NotFound";
 import { PageLoader } from "@/components/FlowLoader";
@@ -69,7 +70,9 @@ function ResponseForm({ id }: { id: string }) {
   return <main className={theme.page}>
     <PageLoader pending={session === "checking"}/>
     <section className={theme.sheet} inert={session === "checking"}>
-      <header className={s.author}><span aria-hidden />Hasitha Sandakelum</header>
+      <header className={s.author}>
+        <NextLink href="/"><span aria-hidden />Hasitha Sandakelum</NextLink>
+      </header>
       {!form ? <Birthday send={send} status={status} error={error} /> : status === "sent" ? <div role="status">
         <h1>Thanks for your feedback.</h1>
         <Link name="portfolio">Back to portfolio</Link>
