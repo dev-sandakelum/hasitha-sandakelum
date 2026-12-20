@@ -59,16 +59,24 @@
   background: #101729;
   color: white;
 }
-.loading {
-  height: 3px;
-  background: #305cbd;
-  transform-origin: left;
-  animation: loadingBlog 4s ease-out 250ms both;
+.skeleton span {
+  display: block;
+  border-radius: 7px;
+  background: #e9edf4;
 }
-@keyframes loadingBlog {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(.9); }
+.skeleton header span:first-child { width: 155px; height: 18px; }
+.skeleton header span:last-child { width: 84px; height: 32px; }
+.coverPlaceholder { aspect-ratio: 16 / 9; }
+.backPlaceholder { width: 84px; height: 18px; margin-bottom: 24px; }
+.titlePlaceholder { width: 70%; height: 28px; }
+.skeleton main > .titlePlaceholder { height: clamp(36px, 5vw, 56px); }
+.authorPlaceholder { width: min(240px, 80%); height: 42px; margin: 24px 0; }
+.summaryPlaceholder { width: 90%; height: 16px; }
+.metaPlaceholder { width: 38%; height: 14px; margin-top: 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton main { animation: skeletonPulse 1.5s ease-in-out infinite alternate; }
 }
+@keyframes skeletonPulse { to { opacity: .55; } }
 .page .back {
   padding: 0;
   color: #52617a;
