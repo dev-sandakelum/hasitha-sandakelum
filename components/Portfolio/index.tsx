@@ -148,6 +148,7 @@ export default function Portfolio() {
                 {x}
               </a>
             ))}
+            <a href="/blogs">Blogs</a>
           </nav>
           <div className={s.headerActions}>
             <a
@@ -308,7 +309,7 @@ export default function Portfolio() {
             <div className={s.projects}>
               {[
                 [
-                  "Chasse Studio",
+                  "Chassé Studio",
                   "Next.js · React · Java",
                   "Write slides in React, preview them as you work, and use your phone as a remote over Wi-Fi.",
                 ],
@@ -320,47 +321,17 @@ export default function Portfolio() {
               ].map(([name, stack, description], i) => (
                 <article key={name} className={s.project}>
                   <div className={s.projectVisual} data-kind={i}>
-                    <div className={s.mock}>
-                      <div className={s.mockBar}>
-                        {name}
-                        <span>{i ? "●" : "Present"}</span>
-                      </div>
-                      <div className={s.mockInner}>
-                        <div className={s.mockRail}>
-                          {i ? (
-                            <>
-                              Subjects
-                              <br />
-                              My notes
-                              <br />
-                              Quizzes
-                              <br />
-                              Bookmarks
-                            </>
-                          ) : (
-                            <>
-                              <i />
-                              <i />
-                              <i />
-                            </>
-                          )}
-                        </div>
-                        {i ? (
-                          <div className={s.notes}>
-                            COMPUTER SCIENCE<h3>Data structures</h3>Notes　
-                            Resources　 Quiz
-                            <hr />
-                            Linked lists <b>◯ — ◯ — ◯</b>
-                          </div>
-                        ) : (
-                          <strong>
-                            Ideas
-                            <br />
-                            in code.
-                          </strong>
-                        )}
-                      </div>
-                    </div>
+                    {i === 0 ? (
+                      <Image src={base + "chasse-window.png"} alt="Chassé Studio editing a Next.js routing slide" width={1042} height={596} sizes="(max-width: 800px) 100vw, 50vw" />
+                    ) : (
+                      <Image
+                        src={base + "nexera.jpg"}
+                        alt="NexEra GitHub repository by dev-sandakelum"
+                        width={1200}
+                        height={600}
+                        sizes="(max-width: 800px) 100vw, 50vw"
+                      />
+                    )}
                   </div>
                   <div className={s.projectInfo}>
                     <span>{stack}</span>
@@ -466,16 +437,10 @@ export default function Portfolio() {
       <dialog
         ref={dialog}
         className={s.dialog}
+        data-studio={detail === "Chassé Studio"}
         aria-label={detail}
         onClick={(e) => {
           if (e.target === dialog.current) dialog.current.close();
-        }}
-        onKeyDown={(e) => {
-          if (
-            detail === "Chasse Studio" &&
-            ["ArrowRight", "ArrowLeft"].includes(e.key)
-          )
-            setSample((sample + (e.key === "ArrowRight" ? 1 : 2)) % 3);
         }}
       >
         <div>
@@ -485,29 +450,12 @@ export default function Portfolio() {
           <span>Featured project</span>
           <h2>{detail}</h2>
           <p>
-            {detail === "Chasse Studio"
+            {detail === "Chassé Studio"
               ? "A presentation editor built with Next.js, React, and a Windows app. Your phone works as a remote."
               : "A learning platform for notes, PDFs, quizzes, and progress tracking."}
           </p>
-          {detail === "Chasse Studio" ? (
-            <>
-              <strong data-slide={sample}>
-                {
-                  ["Ideas in code.", "Preview live.", "Present offline."][
-                    sample
-                  ]
-                }
-              </strong>
-              {[0, 1, 2].map((i) => (
-                <button
-                  key={i}
-                  aria-pressed={sample === i}
-                  onClick={() => setSample(i)}
-                >
-                  {i + 1}
-                </button>
-              ))}
-            </>
+          {detail === "Chassé Studio" ? (
+            <Image src={base + "chasse-editor.png"} alt="Chassé Studio slide editor showing static routes, dynamic routes and route groups" width={1603} height={906} sizes="(max-width: 1100px) 92vw, 1000px" />
           ) : (
             <>
               <h3>
