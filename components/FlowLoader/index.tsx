@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { mountFlow } from "./engine";
 import styles from "./flow.module.css";
 
@@ -8,14 +8,19 @@ export function PageLoader({ pending = false }: { pending?: boolean }) {
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     let active = true;
+    let timer: number | undefined;
+    const minimum = new Promise<void>((resolve) => {
+      timer = window.setTimeout(resolve, 2000);
+    });
     async function ready() {
-      await document.fonts.ready;
+      await Promise.all([document.fonts.ready, minimum]);
       if (active) setLoaded(true);
     }
     if (document.readyState === "complete") void ready();
     else window.addEventListener("load", ready, { once: true });
     return () => {
       active = false;
+      window.clearTimeout(timer);
       window.removeEventListener("load", ready);
     };
   }, []);
@@ -30,7 +35,7 @@ export default function FlowLoader({
   pauseMs?: number;
 }) {
   const scene = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (scene.current) return mountFlow(scene.current, activeMs, pauseMs);
   }, [activeMs, pauseMs]);
 

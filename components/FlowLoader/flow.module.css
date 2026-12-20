@@ -11,20 +11,6 @@
     color-scheme: dark;
     background: #010113;
   }
-  .stage[data-continuous=true] .flow { visibility: visible; }
-  .stage[data-continuous=true] .subtitle { opacity: 1; }
-  .stage[data-continuous=true] .orbit::after {
-    content: "";
-    position: absolute;
-    inset: -5px;
-    border-radius: 50%;
-    border: 2px solid #527aff38;
-    border-top-color: #96baff;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .stage[data-continuous=true] .orbit::after { animation: spin 1.2s linear infinite; }
-    @keyframes spin { to { transform: rotate(1turn); } }
-  }
   html:has(.stage[data-continuous=true]) { overflow: hidden; }
   @supports (height: 1dvh) { .stage { --diameter: min(24.8dvh, 40vw); } }
 

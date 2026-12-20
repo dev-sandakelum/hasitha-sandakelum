@@ -324,7 +324,7 @@ export function mountFlow(flow, activeMs, pauseMs) {
   // the current wave position and angular velocity.
   let elapsed = 0, frame;
   const continuous = !Number.isFinite(activeMs);
-  let progress = continuous ? 1 : 0;
+  let progress = 0;
   function render() {
     if (!w || !h || !layers.length) return;
     const p = progress;
@@ -380,7 +380,7 @@ export function mountFlow(flow, activeMs, pauseMs) {
       timer = setTimeout(sync, cycle - time);
       return;
     }
-    progress = continuous || reduced.matches ? 1 : Math.min(1, time / Math.min(introMs, activeMs), (activeMs + exit - time) / exit);
+    progress = reduced.matches ? 1 : Math.min(1, time / Math.min(introMs, activeMs), (activeMs + exit - time) / exit);
     render();
     if (reduced.matches && continuous) return;
     if (reduced.matches) timer = setTimeout(sync, activeMs - time);
