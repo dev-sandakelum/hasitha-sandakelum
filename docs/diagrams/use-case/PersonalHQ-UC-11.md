@@ -4,7 +4,16 @@
 
 **Goal** — Share a feedback form, control when it accepts submissions and review the answers people have sent.
 
-**Preconditions** — The feedback SQLite database is writable. The portfolio form and birthday survey have stable public IDs.
+**Preconditions** — The feedback tables in Supabase are available. The portfolio form and birthday survey have stable public IDs.
+
+## Public feedback forms
+
+Both public forms use the shared components in `components/Feedback`. The profile links to the portfolio. The introduction sits beside the questions on desktop and above them on smaller screens.
+
+- Use `FeedbackLayout`, `Panel` and `Question` to group the form and its instructions.
+- Use `Rating` for five reactions or stars, `Choices` for single, multiple or illustrated options, and `TextAnswer` for short answers or comments with a character count.
+- Use `Submit` for sending and retry feedback. Preserve answers after a failed submission. Show confirmation when the browser session has already submitted the form.
+- Both portfolio questions are required. Only questions 1 and 3 are required for the birthday survey. Keep all options keyboard accessible.
 
 ## Main success scenario
 

@@ -1,0 +1,134 @@
+.body {
+  padding-top: 10px;
+}
+.body :is(input:not([type="checkbox"]), textarea, select) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #dfe3ee;
+  border-radius: 9px;
+  color: #121930;
+  background: white;
+  font-weight: 400;
+}
+.body :is(input, textarea, select):focus-visible {
+  outline: 2px solid #9792ff;
+  outline-offset: 1px;
+}
+.body [data-section="true"] {
+  border-left: 4px solid #635cf1;
+  background: #fafaff;
+}
+.body input.prompt {
+  font-weight: 550;
+  font-size: 16px;
+}
+.body label {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.settings label,
+.details label {
+  display: grid;
+  gap: 8px;
+  font-weight: 500;
+}
+.details,
+.settings,
+.options {
+  display: grid;
+  gap: 14px;
+}
+.details {
+  max-width: 750px;
+  gap: 24px;
+}
+.details button,
+.options button {
+  justify-self: start;
+}
+.settings,
+.options,
+.image {
+  margin-top: 14px;
+}
+.row,
+.image,
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.row input {
+  flex: 1;
+}
+.body .row button,
+.body button.more {
+  padding: 6px;
+  color: #57627d;
+  border: 0;
+  background: transparent;
+}
+.body button.more {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.body button.more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.image label {
+  position: relative;
+  cursor: pointer;
+  color: #5047dd;
+}
+.image label input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.image label:focus-within {
+  outline: 2px solid #5753ee;
+}
+.body .image > :is(img, svg) {
+  width: 76px;
+  height: 84px;
+  object-fit: contain;
+}
+.preview {
+  width: 100%;
+  height: calc(100dvh - 130px);
+  min-height: 380px;
+  border: 0;
+  border-radius: 14px;
+}
+.actions a {
+  padding: 8px;
+}
+.actions {
+  margin-top: 8px;
+}
+.actions button {
+  font-size: 13px;
+}
+.body p {
+  margin: 12px 0;
+}
+.body textarea[aria-label="Form Markdown"] {
+  position: sticky;
+  top: 10px;
+  height: 68dvh;
+  background: #f6f7fb;
+}
+@container (max-width: 475px) {
+  .body .row {
+    gap: 1px;
+  }
+  .body .row button {
+    padding: 4px;
+  }
+}

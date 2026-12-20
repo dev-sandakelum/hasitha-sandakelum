@@ -41,7 +41,7 @@ export async function POST(req:NextRequest){
   const cookie=req.cookies.get("phq")?.value||"";
   const expiry=cookie.split(".")[0];
   try{
-    const {action,password,id,config,proof,name,before,closed,task,post}=await req.json();
+    const {action,password,id,config,proof,name,before,closed,task,post,form}=await req.json();
     if(action==="login"||action==="logout"){
       const login=action==="login";
       if(login&&(typeof password!=="string"||!equal(password,token)))return reply({error:"Invalid owner token."},401);
@@ -56,7 +56,7 @@ export async function POST(req:NextRequest){
       return reply(await siteLinks(config));
     }
     if(typeof action==="string"&&action.startsWith("blog-"))return reply(await managePosts(action,post));
-    if(["feedback-list","feedback-state","feedback-responses"].includes(action))return reply(await manageFeedback(action,id,before,closed));
+    if(typeof action==="string"&&action.startsWith("feedback-"))return reply(await manageFeedback(action,id,before,closed,form));
     if(action==="tasks-list")return reply(await request<Task[]>("admin_tasks?select=*&order=id"));
     if(["tasks-save","tasks-import","tasks-delete"].includes(action)){
       if(typeof id!=="string"||!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id))throw new InputError("Invalid task ID.");

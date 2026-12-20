@@ -50,6 +50,10 @@ export default function AdminPage(){
     }
     function route(){
       const hash=location.hash.slice(1);
+      if(hash!=="feedback"&&!window.dispatchEvent(new Event("feedback-leave",{cancelable:true}))){
+        history.replaceState(null,"","#feedback");
+        return;
+      }
       const responses=hash.match(/^feedback\/([\w-]+)\/responses$/);
       setResponseForm(responses?.[1]??"");
       if(responses){setView("Feedback");return}
@@ -79,6 +83,7 @@ export default function AdminPage(){
     }
   }).sort((a,b)=>(reverse?-1:1)*((a.date||"z")+a.start).localeCompare((b.date||"z")+b.start));
   function navigate(v:string){
+    if(v!=="Feedback"&&!window.dispatchEvent(new Event("feedback-leave",{cancelable:true})))return;
     setResponseForm("");
     const hash=v==="Links"?"links":v==="Blogs"?"blogs":v==="Feedback"?"feedback":v==="CV"?"cv":v==="Settings"?"settings":v==="Home"?"home":v.startsWith("source/")?v:"tasks";
     if(location.hash!=="#"+hash)history.pushState(null,"","#"+hash);

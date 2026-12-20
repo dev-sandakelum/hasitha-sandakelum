@@ -5,14 +5,17 @@ import {birthdayId,questions} from "../feedback/birthday";
 import {forms as publicForms} from "../feedback/forms";
 import {ArrowLeft, RefreshCw, Star} from "lucide-react";
 import s from "./admin.module.css";
+import editor from "./feedbackEditor.module.css";
+import FeedbackEditor,{type View} from "./FeedbackEditor";
+import type {Answer,Saved} from "../feedback/model";
 
-type FormInfo={id:string;title:string;closed:boolean;count:number};
-type Submission={id:number;rating:number;message:string;received_at:string};
+type FormInfo={id:string;title:string;closed:boolean;count:number;published:boolean;changed:boolean};
+type Submission={id:number;rating:number|null;message:string;received_at:string;answers?:Answer[];form_version:number|null};
 
 async function request(action:string,fields:object={},signal?:AbortSignal){
   const res=await fetch("/admin/sources",{method:"POST",signal,headers:{"Content-Type":"application/json","x-personalhq":"1"},body:JSON.stringify({action,...fields})});
   if(res.status===401)throw Error("Sign in through Settings to manage feedback.");
-  if(!res.ok)throw Error("Could not load or save feedback. Please retry.");
+  if(!res.ok)throw Error((await res.json().catch(()=>null))?.error||"Could not load or save feedback. Please retry.");
   return res.json();
 }
 
@@ -27,19 +30,19 @@ function survey(id:string,message:string){
 }
 
 function respondent(id:string,row:Submission){
-  const name=survey(id,row.message)?.q15;
+  const name=id===birthdayId&&row.answers?row.answers.find(a=>a.id==="q15")?.value:survey(id,row.message)?.q15;
   return typeof name==="string" && name.trim()?name:"Anonymous";
 }
 
 function Answers({id,row}:{id:string;row:Submission}){
   const data=survey(id,row.message);
   const form=publicForms.find(item=>item.id===id);
-  const fields:[string,unknown][] = data
+  const fields:[string,unknown][] = row.answers ? row.answers.map(a=>[a.label,a.value]) : data
     ? questions.map(([label],index)=>[label,data["q"+(index+1)]])
     : [[form?.question??"Rating",row.rating+"/5"],[form?.prompt??"Message",row.message]];
   if(data?.correction)fields.splice(12,0,["Correction",data.correction]);
-  return <dl className={s.answers}>{fields.map(([label,value])=>
-    <div key={label}><dt>{label}</dt><dd>{Array.isArray(value)
+  return <dl className={s.answers}>{fields.map(([label,value],index)=>
+    <div key={index}><dt>{label}</dt><dd>{Array.isArray(value)
       ? value.map(item=><span key={String(item)}>{String(item)}</span>)
       : value ? String(value) : <i>Unanswered</i>}</dd></div>
   )}</dl>;
@@ -65,7 +68,7 @@ function Responses({id}:{id:string}){
   return <div className={s.responseGrid}>
     <div className={s.responseList}>
     {rows.map(row=><button key={row.id} aria-pressed={current.id===row.id} onClick={()=>select(row.id)}>
-      <strong>{respondent(id,row)}</strong><span><Star/>{row.rating}/5</span>
+      <strong>{respondent(id,row)}</strong>{row.rating&&<span><Star/>{row.rating}/5</span>}
       <time dateTime={row.received_at}>#{row.id} · {new Date(row.received_at).toLocaleString()}</time>
     </button>)}
     {!busy&&!error&&!rows.length&&<p>No responses yet.</p>}
@@ -74,13 +77,15 @@ function Responses({id}:{id:string}){
     </div>
     {current&&<article className={s.responseDetail}>
       <div aria-live="polite"><h2>{respondent(id,current)}</h2>
-      <p>Response #{current.id} · {new Date(current.received_at).toLocaleString()} · {current.rating}/5</p></div>
+      <p>Response #{current.id} · {new Date(current.received_at).toLocaleString()}{current.rating&&" · "+current.rating+"/5"}{current.form_version!=null&&" · Version "+current.form_version}</p></div>
       <Answers id={id} row={current}/>
     </article>}
   </div>;
 }
 
 export default function FeedbackManager({responseForm}:{responseForm:string}){
+  const [editing,edit]=useState<{form:Saved;start:View}|null>(null);
+  const [notice,notify]=useState("");
   const [forms,setForms]=useState<FormInfo[]>([]);
   const [error,report]=useState("");
   const [busy,wait]=useState(false);
@@ -92,10 +97,26 @@ export default function FeedbackManager({responseForm}:{responseForm:string}){
   },[revision]);
   async function toggle(form:FormInfo){
     wait(true);report("");
-    try{setForms((await request("feedback-state",{id:form.id,closed:!form.closed})).forms)}
+    try{
+      const result=await request("feedback-state",{id:form.id,closed:!form.closed});
+      setForms(list=>list.map(f=>f.id===form.id?{...f,closed:result.closed}:f));
+    }
     catch(e){report((e as Error).message)}
     finally{wait(false)}
   }
+  async function open(start:View,id?:string){
+    wait(true);report("");notify("");
+    try{
+      const form:Saved=id?await request("feedback-edit",{id}):{
+        id:crypto.randomUUID(),revision:-1,published:false,draft:{title:"",intro:"",time:"",source:""}
+      };
+      edit({form,start});
+    }catch(e){report((e as Error).message)}
+    finally{wait(false)}
+  }
+  if(editing)return <FeedbackEditor initial={editing.form} start={editing.start}
+    close={()=>{edit(null);reload(v=>v+1)}}
+    save={(action,form)=>request(action,{form,id:form.id})}/>;
   const form=forms.find(item=>item.id===responseForm);
   if(responseForm)return <section className={s.responsePage}>
     <a href="#feedback"><ArrowLeft/> Feedback forms</a>
@@ -107,13 +128,25 @@ export default function FeedbackManager({responseForm}:{responseForm:string}){
       <Responses key={form.id+":"+revision} id={form.id}/>:<p>{forms.length?"Form not found.":"Loading responses…"}</p>}
   </section>;
   return <section className={s.sources}><header className={s.bar}><h1>Feedback forms</h1>
-    <button disabled={busy} onClick={()=>{report("");reload(revision+1)}}>Refresh</button></header>
+    <button disabled={busy} onClick={()=>{report("");reload(revision+1)}}>Refresh</button>
+    <button className={s.primary} disabled={busy||!forms.length} onClick={()=>open("Details")}>+ New form</button></header>
+    {notice&&<p role="status">{notice}</p>}
     {error&&<p role="alert">{error} <a href="#settings">Settings</a></p>}
     {!forms.length&&!error&&<p>Loading forms…</p>}
     {forms.map(form=><section className={s.sourceCard} key={form.id}>
-      <div className={s.bar}><h2>{form.title}</h2><button disabled={busy} onClick={()=>toggle(form)}>{form.closed?"Reopen form":"Close form"}</button></div>
-      <p>{form.closed?"Closed":"Accepting feedback"} · {form.count} {form.count===1?"response":"responses"}</p>
-      <div className={s.bar}><a href={"/feedback?id="+form.id}>Open public form</a>
+      <div className={s.bar}><h2>{form.title}</h2>{form.published&&<button disabled={busy} onClick={()=>toggle(form)}>{form.closed?"Reopen form":"Close form"}</button>}</div>
+      <p>{form.published?(form.closed?"Closed":"Accepting feedback"):"Draft"}{form.published&&form.changed&&" · Unpublished changes"} · {form.count} {form.count===1?"response":"responses"}</p>
+      <div className={editor.actions}>
+        <button disabled={busy} onClick={()=>open("Editor",form.id)}>Edit</button>
+        <button disabled={busy} onClick={()=>open("Preview",form.id)}>Preview</button>
+        {form.published&&<>
+          <a href={"/feedback?id="+form.id}>Open public form</a>
+          <button onClick={async()=>{
+            const link=location.origin+"/feedback?id="+form.id;
+            try{await navigator.clipboard.writeText(link);notify("Link copied for "+form.title)}
+            catch{notify(link)}
+          }}>Copy link</button>
+        </>}
         <a className={s.viewResponses} href={"#feedback/"+form.id+"/responses"}>View responses</a></div>
     </section>)}
   </section>;

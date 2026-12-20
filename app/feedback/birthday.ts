@@ -18,26 +18,3 @@ export const questions: [string, string[]][] = [
   ["Your name", []],
 ];
 
-export function birthdayAnswers(data: FormData) {
-  const answers: Record<string,string|string[]> = {};
-  for (const [index, [,options]] of questions.entries()) {
-    const number=index+1;
-    const key="q"+number;
-    const values=data.getAll(key);
-    if (!values.length && (number===1 || number===3)) return null;
-    if (number!==13 && values.length>1) return null;
-    const valid:string[]=[];
-    for(const value of values){
-      if(typeof value!=="string" || (options.length ? !options.includes(value) : value.length>(number===15?100:500)))return null;
-      if(value.trim())valid.push(value.trim());
-    }
-    if(valid.length)answers[key]=number===13?[...new Set(valid)]:valid[0];
-  }
-  const correction=data.get("correction");
-  if(answers.q12==="Something was off" && correction){
-    if(typeof correction!=="string"||correction.length>500)return null;
-    answers.correction=correction.trim();
-  }
-  return answers;
-}
-

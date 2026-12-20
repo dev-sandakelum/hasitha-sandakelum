@@ -1,13 +1,28 @@
 import "server-only";
-import { birthdayId } from "./birthday";
-import { forms } from "./forms";
+import { original } from "./defaults";
+import {
+  type Definition,
+  type Draft,
+  type Saved,
+  definition,
+  serialize,
+  problem,
+  validId,
+  builtIn,
+} from "./model";
+import { InputError } from "../admin/sources/api";
+import { imageObject } from "../admin/imageObject";
 
-export const catalog = [...forms, { id: birthdayId, title: "9th Batch Birthday Posts: Quick Feedback" }];
-
-export async function request<T>(path: string, method = "GET", body?: object, preference = "return=representation"): Promise<T> {
+export async function request<T>(
+  path: string,
+  method = "GET",
+  body?: object,
+  preference = "return=representation",
+): Promise<T> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY;
-  if (!url || !key) throw new Error("Supabase feedback storage is not configured.");
+  if (!url || !key)
+    throw new Error("Supabase feedback storage is not configured.");
 
   const response = await fetch(new URL("/rest/v1/" + path, url), {
     method,
@@ -25,40 +40,166 @@ export async function request<T>(path: string, method = "GET", body?: object, pr
   return response.json();
 }
 
-export async function isClosed(id: string) {
-  const [row] = await request<{closed: boolean}[]>(
-    "feedback_forms?select=closed&id=eq." + encodeURIComponent(id)
+type Row = {
+  id: string;
+  closed: boolean;
+  published: boolean;
+  draft: Draft | null;
+  live: Definition | null;
+  revision: number;
+  live_version: number;
+};
+
+export async function publicForm(id: string) {
+  if (!validId(id)) return null;
+  const [row] = await request<Pick<Row, "live" | "closed" | "live_version">[]>(
+    "feedback_forms?select=closed,live,live_version&published=eq.true&id=eq." +
+      id,
   );
-  if (!row) throw new Error("Missing form.");
-  return row.closed;
+  if (!row) return null;
+  return {
+    form: row.live ?? original(id),
+    version: row.live_version,
+    closed: row.closed,
+  };
 }
 
-export function saveFeedback(id: string, rating: number, message: string, session: string) {
-  return request<boolean>("rpc/submit_session_feedback", "POST", {
-    p_form: id, p_rating: rating, p_message: message, p_session: session,
-  });
+function editable(row: Row): Saved {
+  const { id, revision, published } = row;
+  if (row.draft) return { id, revision, published, draft: row.draft };
+  const { blocks, ...details } = original(id);
+  return {
+    id,
+    revision,
+    published,
+    draft: { ...details, source: serialize(blocks) },
+  };
 }
 
-type FormState = { id: string; closed: boolean; feedback_responses: { count: number }[] };
-type Submission = { id: number; rating: number; message: string; received_at: string };
-
-export async function manageFeedback(action: string, id: unknown, before: unknown, closed: unknown) {
-  if (action !== "feedback-list" && !catalog.some(form => form.id === id))
-    throw new Error("Unknown form");
-
-  if (action === "feedback-state") {
-    if (typeof closed !== "boolean") throw new Error("Invalid state");
-    const rows = await request<{closed:boolean}[]>(
-      "feedback_forms?id=eq." + encodeURIComponent(String(id)), "PATCH", { closed }
+async function save(id: string, action: string, input: Saved) {
+  if (!input || !Number.isSafeInteger(input.revision) || input.revision < -1)
+    throw new InputError("Invalid revision.");
+  const { draft, revision } = input;
+  let form: Definition;
+  try {
+    form = definition(draft);
+  } catch (e) {
+    throw new InputError((e as Error).message);
+  }
+  const next = Math.max(1, revision + 1);
+  const changes: Partial<Row> = { draft, revision: next };
+  if (action === "feedback-publish") {
+    const issue = problem(form);
+    if (issue) throw new InputError(issue);
+    const keys = new Set(
+      form.blocks.flatMap((b) => b.options?.map((o) => o.image) ?? []),
     );
-    if (rows[0]?.closed !== closed) throw new Error("Update failed");
+    for (const key of keys) {
+      if (key && !builtIn(key)) {
+        const file = await imageObject("feedback-images", id + "/" + key);
+        await file.body?.cancel();
+        if (!file.ok)
+          throw new InputError("An option image is missing. Upload it again.");
+      }
+    }
+    Object.assign(changes, { live: form, live_version: next, published: true });
+  }
+  if (action === "feedback-unpublish") changes.published = false;
+  const [row] =
+    revision === -1
+      ? await request<Row[]>(
+          "feedback_forms",
+          "POST",
+          { id, ...changes },
+          "return=representation,resolution=ignore-duplicates",
+        )
+      : await request<Row[]>(
+          "feedback_forms?id=eq." + id + "&revision=eq." + revision,
+          "PATCH",
+          changes,
+        );
+  if (row) return editable(row);
+  const [current] = await request<Row[]>("feedback_forms?id=eq." + id);
+  if (
+    current &&
+    current.revision === next &&
+    current.draft?.source === draft.source &&
+    current.draft.title === draft.title &&
+    current.draft.intro === draft.intro &&
+    current.draft.time === draft.time &&
+    (action === "feedback-save" ||
+      (action === "feedback-publish"
+        ? current.live_version === next
+        : !current.published))
+  )
+    return editable(current);
+  throw new InputError(
+    "This form changed elsewhere. Copy your changes and reopen the form before saving.",
+  );
+}
+
+type Submission = {
+  id: number;
+  rating: number | null;
+  message: string;
+  received_at: string;
+};
+
+export async function manageFeedback(
+  action: string,
+  id: unknown,
+  before: unknown,
+  closed: unknown,
+  input: Saved,
+) {
+  if (action === "feedback-list") {
+    const rows = await request<
+      (Row & { feedback_responses: { count: number }[] })[]
+    >(
+      "feedback_forms?select=id,closed,published,revision,live_version,draft,feedback_responses(count)&order=id",
+    );
+    return {
+      forms: rows.map((row) => ({
+        id: row.id,
+        title: editable(row).draft.title || "Untitled form",
+        closed: row.closed,
+        published: row.published,
+        changed: row.revision !== row.live_version,
+        count: row.feedback_responses[0]?.count ?? 0,
+      })),
+    };
+  }
+  if (!validId(id)) throw new InputError("Invalid form ID.");
+  if (action === "feedback-edit") {
+    const [row] = await request<Row[]>("feedback_forms?id=eq." + id);
+    if (!row) throw new InputError("Form unavailable.");
+    return editable(row);
+  }
+  if (
+    ["feedback-save", "feedback-publish", "feedback-unpublish"].includes(action)
+  )
+    return save(id, action, input);
+  if (action === "feedback-state") {
+    if (typeof closed !== "boolean") throw new InputError("Invalid state.");
+    const [row] = await request<Row[]>(
+      "feedback_forms?id=eq." + id + "&published=eq.true",
+      "PATCH",
+      { closed },
+    );
+    if (row?.closed !== closed)
+      throw new InputError("Refresh the list and retry.");
+    return { closed };
   }
   if (action === "feedback-responses") {
     const cursor = before ?? Number.MAX_SAFE_INTEGER;
-    if (typeof cursor !== "number" || !Number.isSafeInteger(cursor) || cursor <= 0)
+    if (
+      typeof cursor !== "number" ||
+      !Number.isSafeInteger(cursor) ||
+      cursor <= 0
+    )
       throw new Error("Invalid cursor");
     const query = new URLSearchParams({
-      select: "id,rating,message,received_at",
+      select: "id,rating,message,received_at,answers,form_version",
       form_id: "eq." + id,
       id: "lt." + cursor,
       order: "id.desc",
@@ -67,10 +208,6 @@ export async function manageFeedback(action: string, id: unknown, before: unknow
     const rows = await request<Submission[]>("feedback_responses?" + query);
     return { rows: rows.slice(0, 25), more: rows.length > 25 };
   }
-  const states = await request<FormState[]>("feedback_forms?select=id,closed,feedback_responses(count)");
-  return { forms: catalog.map(({id, title}) => {
-    const state = states.find(row => row.id === id);
-    if (!state) throw new Error("Missing form.");
-    return { id, title, closed: state.closed, count: state.feedback_responses[0]?.count ?? 0 };
-  }) };
+
+  throw new InputError("Unknown operation.");
 }
