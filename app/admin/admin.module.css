@@ -166,3 +166,7 @@
 @media(max-width:800px){.shell aside a{margin:0;padding:8px;gap:4px}}
 .noticeDay h3{margin:24px 0 0;padding:8px 12px;background:#f6f7fa;border-radius:8px;font-size:14px;color:var(--ink)}
 .noticeDay details:first-of-type{border:0;margin-top:0}
+.archiveTabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.archiveTabs button[aria-pressed=true]{color:#4741ce;background:#eeefff;border-color:#ceccff}
+.archiveTabs span{color:var(--muted);font-size:13px}
+.responseDetail .bar{flex-wrap:wrap;margin-bottom:6px}

@@ -25,6 +25,8 @@ Both public forms use the shared components in `components/Feedback`. The profil
 
 ## Exceptions and acceptance checks
 
+- In **View responses**, archive spam or misuse from the Inbox. Restore it from Archived. Show separate counts and paginate each list newest first. Only the owner can move responses. Preserve the original answers, submission time and session limit.
+
 - Private reads and changes require the owner session. Public visitors can only check availability and submit to open forms.
 - Show an empty state when a form has no replies. Treat missing optional survey answers as unanswered.
 - An unsuccessful database operation shows an error and permits retry.

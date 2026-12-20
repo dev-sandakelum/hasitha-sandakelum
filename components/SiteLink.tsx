@@ -1,18 +1,19 @@
 "use client";
 import { useEffect, useState, type ComponentProps } from "react";
-import { defaults, type Destinations, type Key } from "@/app/site-links/model";
+import { defaults, heroKeys, type LinkSettings, type Key } from "@/app/site-links/model";
 
-let pending: Promise<Destinations> | undefined;
+const initial: LinkSettings = { ...defaults, hiddenInHero: [...heroKeys] };
+let pending: Promise<LinkSettings> | undefined;
 function load() {
   return (pending ??= fetch("/site-links", { cache: "no-store" })
-    .then((res) => (res.ok ? res.json() : defaults))
-    .catch(() => defaults)
+    .then((res) => (res.ok ? res.json() : initial))
+    .catch(() => initial)
     .finally(() => {
       pending = undefined;
     }));
 }
 export function useSiteLinks() {
-  const [links, set] = useState(defaults);
+  const [links, set] = useState(initial);
   useEffect(() => {
     let active = true;
     function refresh() {

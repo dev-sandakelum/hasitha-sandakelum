@@ -151,12 +151,14 @@ export async function manageFeedback(
   before: unknown,
   closed: unknown,
   input: Saved,
+  archived: unknown,
+  responseId: unknown,
 ) {
   if (action === "feedback-list") {
     const rows = await request<
-      (Row & { feedback_responses: { count: number }[] })[]
+      (Row & { active: { count: number }[]; archived: { count: number }[] })[]
     >(
-      "feedback_forms?select=id,closed,published,revision,live_version,draft,feedback_responses(count)&order=id",
+      "feedback_forms?select=id,closed,published,revision,live_version,draft,active:feedback_responses(count),archived:feedback_responses(count)&active.archived=eq.false&archived.archived=eq.true&order=id",
     );
     return {
       forms: rows.map((row) => ({
@@ -165,7 +167,8 @@ export async function manageFeedback(
         closed: row.closed,
         published: row.published,
         changed: row.revision !== row.live_version,
-        count: row.feedback_responses[0]?.count ?? 0,
+        count: row.active[0]?.count ?? 0,
+        archivedCount: row.archived[0]?.count ?? 0,
       })),
     };
   }
@@ -190,6 +193,18 @@ export async function manageFeedback(
       throw new InputError("Refresh the list and retry.");
     return { closed };
   }
+  if (action === "feedback-archive") {
+    if (typeof archived !== "boolean" || typeof responseId !== "number" ||
+        !Number.isSafeInteger(responseId) || responseId <= 0)
+      throw new InputError("Invalid response or archive state.");
+    const [row] = await request<{ archived: boolean }[]>(
+      "feedback_responses?select=archived&form_id=eq." + id + "&id=eq." + responseId,
+      "PATCH",
+      { archived },
+    );
+    if (row?.archived !== archived) throw new InputError("Response unavailable. Refresh and retry.");
+    return { archived };
+  }
   if (action === "feedback-responses") {
     const cursor = before ?? Number.MAX_SAFE_INTEGER;
     if (
@@ -201,6 +216,7 @@ export async function manageFeedback(
     const query = new URLSearchParams({
       select: "id,rating,message,received_at,answers,form_version",
       form_id: "eq." + id,
+      archived: archived === true ? "eq.true" : "eq.false",
       id: "lt." + cursor,
       order: "id.desc",
       limit: "26",

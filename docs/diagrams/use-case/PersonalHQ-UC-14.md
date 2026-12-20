@@ -1,5 +1,7 @@
 # UC-14 Manage public site links
 
+See [UC-14.1 for homepage hero visibility](PersonalHQ-UC-14.1.md).
+
 The owner manages shared destinations in Admin → Links. Visitors see working, configured actions without placeholder links.
 
 1. Sign in with the existing owner session and open Links.

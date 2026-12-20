@@ -3,13 +3,13 @@
 import {useEffect,useState} from "react";
 import {birthdayId,questions} from "../feedback/birthday";
 import {forms as publicForms} from "../feedback/forms";
-import {ArrowLeft, RefreshCw, Star} from "lucide-react";
+import {Archive, ArchiveRestore, ArrowLeft, RefreshCw, Star} from "lucide-react";
 import s from "./admin.module.css";
 import editor from "./feedbackEditor.module.css";
 import FeedbackEditor,{type View} from "./FeedbackEditor";
 import type {Answer,Saved} from "../feedback/model";
 
-type FormInfo={id:string;title:string;closed:boolean;count:number;published:boolean;changed:boolean};
+type FormInfo={id:string;title:string;closed:boolean;count:number;archivedCount:number;published:boolean;changed:boolean};
 type Submission={id:number;rating:number|null;message:string;received_at:string;answers?:Answer[];form_version:number|null};
 
 async function request(action:string,fields:object={},signal?:AbortSignal){
@@ -48,7 +48,32 @@ function Answers({id,row}:{id:string;row:Submission}){
   )}</dl>;
 }
 
-function Responses({id}:{id:string}){
+function Responses({form,refresh,revision}:{form:FormInfo;refresh:()=>void;revision:number}){
+  const [archived,showArchive]=useState(false);
+  const [moving,setMoving]=useState(false);
+  const [message,setMessage]=useState("");
+  async function move(responseId:number){
+    setMoving(true);
+    setMessage("");
+    try{
+      await request("feedback-archive",{id:form.id,responseId,archived:!archived});
+      setMessage("Response #"+responseId+(archived?" restored.":" archived."));
+      refresh();
+    }catch{
+      setMessage("Could not confirm the change. Refresh and retry.");
+    }finally{setMoving(false)}
+  }
+  return <>
+    <div className={s.archiveTabs} role="group" aria-label="Response status">
+      <button disabled={moving} aria-pressed={!archived} onClick={()=>showArchive(false)}>Inbox ({form.count})</button>
+      <button disabled={moving} aria-pressed={archived} onClick={()=>showArchive(true)}><Archive/> Archived ({form.archivedCount})</button>
+      <span role="status">{message}</span>
+    </div>
+    <ResponseList key={archived+":"+revision} id={form.id} archived={archived} move={move} moving={moving}/>
+  </>;
+}
+
+function ResponseList({id,archived,move,moving}:{id:string;archived:boolean;move:(id:number)=>void;moving:boolean}){
   const [selected,select]=useState<number>();
   const [rows,setRows]=useState<Submission[]>([]);
   const [more,setMore]=useState(false);
@@ -57,12 +82,12 @@ function Responses({id}:{id:string}){
   const [page,load]=useState<{before?:number}>({});
   useEffect(()=>{
     const controller=new AbortController();
-    request("feedback-responses",{id,...page},controller.signal).then(result=>{
+    request("feedback-responses",{id,archived,...page},controller.signal).then(result=>{
       if(controller.signal.aborted)return;
       setRows(old=>page.before?[...old,...result.rows]:result.rows);setMore(result.more);
     }).catch(e=>{if(!controller.signal.aborted)report(e.message)}).finally(()=>{if(!controller.signal.aborted)wait(false)});
     return ()=>controller.abort();
-  },[id,page]);
+  },[id,page,archived]);
   function next(before?:number){report("");wait(true);load({before})}
   const current=rows.find(row=>row.id===selected)??rows[0];
   return <div className={s.responseGrid}>
@@ -71,12 +96,16 @@ function Responses({id}:{id:string}){
       <strong>{respondent(id,row)}</strong>{row.rating&&<span><Star/>{row.rating}/5</span>}
       <time dateTime={row.received_at}>#{row.id} · {new Date(row.received_at).toLocaleString()}</time>
     </button>)}
-    {!busy&&!error&&!rows.length&&<p>No responses yet.</p>}
+    {!busy&&!error&&!rows.length&&<p>{archived?"No archived responses.":"Inbox is empty."}</p>}
     {busy&&<p role="status">Loading responses…</p>}
     {error?<><p role="alert">{error} <a href="#settings">Settings</a></p><button onClick={()=>next(page.before)}>Retry</button></>:more&&!busy&&<button onClick={()=>next(rows.at(-1)?.id)}>Load older responses</button>}
     </div>
     {current&&<article className={s.responseDetail}>
-      <div aria-live="polite"><h2>{respondent(id,current)}</h2>
+      <div aria-live="polite"><div className={s.bar}><h2>{respondent(id,current)}</h2>
+        <button disabled={moving||busy} onClick={()=>move(current.id)}>
+          {archived?<><ArchiveRestore/>Restore</>:<><Archive/>Archive</>}
+        </button>
+      </div>
       <p>Response #{current.id} · {new Date(current.received_at).toLocaleString()}{current.rating&&" · "+current.rating+"/5"}{current.form_version!=null&&" · Version "+current.form_version}</p></div>
       <Answers id={id} row={current}/>
     </article>}
@@ -121,11 +150,11 @@ export default function FeedbackManager({responseForm}:{responseForm:string}){
   if(responseForm)return <section className={s.responsePage}>
     <a href="#feedback"><ArrowLeft/> Feedback forms</a>
     <header className={s.bar}><div><h1>{form?.title??"Responses"}</h1>
-      {form&&<p>{form.count} {form.count===1?"response":"responses"} · Newest first</p>}</div>
+      {form&&<p>{form.count+form.archivedCount} total · Newest first</p>}</div>
       <button onClick={()=>{report("");reload(revision+1)}}><RefreshCw/> Refresh</button>
     </header>
     {error?<p role="alert">{error} <a href="#settings">Settings</a></p>:form?
-      <Responses key={form.id+":"+revision} id={form.id}/>:<p>{forms.length?"Form not found.":"Loading responses…"}</p>}
+      <Responses key={form.id} form={form} refresh={()=>reload(v=>v+1)} revision={revision}/>:<p>{forms.length?"Form not found.":"Loading responses…"}</p>}
   </section>;
   return <section className={s.sources}><header className={s.bar}><h1>Feedback forms</h1>
     <button disabled={busy} onClick={()=>{report("");reload(revision+1)}}>Refresh</button>
@@ -135,7 +164,7 @@ export default function FeedbackManager({responseForm}:{responseForm:string}){
     {!forms.length&&!error&&<p>Loading forms…</p>}
     {forms.map(form=><section className={s.sourceCard} key={form.id}>
       <div className={s.bar}><h2>{form.title}</h2>{form.published&&<button disabled={busy} onClick={()=>toggle(form)}>{form.closed?"Reopen form":"Close form"}</button>}</div>
-      <p>{form.published?(form.closed?"Closed":"Accepting feedback"):"Draft"}{form.published&&form.changed&&" · Unpublished changes"} · {form.count} {form.count===1?"response":"responses"}</p>
+      <p>{form.published?(form.closed?"Closed":"Accepting feedback"):"Draft"}{form.published&&form.changed&&" · Unpublished changes"} · {form.count} in inbox · {form.archivedCount} archived</p>
       <div className={editor.actions}>
         <button disabled={busy} onClick={()=>open("Editor",form.id)}>Edit</button>
         <button disabled={busy} onClick={()=>open("Preview",form.id)}>Preview</button>

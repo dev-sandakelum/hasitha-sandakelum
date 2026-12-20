@@ -1,4 +1,5 @@
 "use client";
+import LinkLogo from "../LinkLogo";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
@@ -23,7 +24,7 @@ import {
 import s from "./portfolio.module.css";
 
 const base = "/portfolio/assets/";
-import { sections as links, type Key } from "@/app/site-links/model";
+import { catalog, sections as links, type Key } from "@/app/site-links/model";
 import { useSiteLinks } from "@/components/SiteLink";
 const history = [
   [
@@ -85,6 +86,8 @@ function Title({
 }
 export default function Portfolio() {
   const destinations = useSiteLinks();
+  const hero = { ...destinations };
+  for (const key of destinations.hiddenInHero ?? []) hero[key] = "";
   const hasContact = !!(destinations.linkedin || destinations.email);
   useEffect(() => {
     if (hasContact && location.hash === "#contact")
@@ -211,17 +214,17 @@ export default function Portfolio() {
                 community.
               </p>
               <div className={s.actions}>
-                {destinations.viewProjects ? (
-                  <a className={s.primary} href={destinations.viewProjects}>
+                {hero.viewProjects ? (
+                  <a className={s.primary} href={hero.viewProjects}>
                     <Code2 size={20} />
                     View Projects
                     <ArrowRight size={17} />
                   </a>
                 ) : null}
-                {destinations.linkedin ? (
+                {hero.linkedin ? (
                   <a
                     className={s.secondary}
-                    href={destinations.linkedin}
+                    href={hero.linkedin}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
@@ -230,9 +233,9 @@ export default function Portfolio() {
                 ) : null}
               </div>
               <div className={s.shortcuts}>
-                {destinations.github ? (
+                {hero.github ? (
                   <a
-                    href={destinations.github}
+                    href={hero.github}
                     aria-label="GitHub"
                     title="GitHub"
                   >
@@ -245,9 +248,9 @@ export default function Portfolio() {
                     </svg>
                   </a>
                 ) : null}
-                {destinations.vscode ? (
+                {hero.vscode ? (
                   <a
-                    href={destinations.vscode}
+                    href={hero.vscode}
                     aria-label="Developer skills"
                     title="Developer skills"
                   >
@@ -264,9 +267,9 @@ export default function Portfolio() {
                     </svg>
                   </a>
                 ) : null}
-                {destinations.microsoft ? (
+                {hero.microsoft ? (
                   <a
-                    href={destinations.microsoft}
+                    href={hero.microsoft}
                     onClick={() => setFilter("Volunteering")}
                     aria-label="Microsoft volunteering"
                     title="Microsoft volunteering"
@@ -279,9 +282,9 @@ export default function Portfolio() {
                     />
                   </a>
                 ) : null}
-                {destinations.youtube ? (
+                {hero.youtube ? (
                   <a
-                    href={destinations.youtube}
+                    href={hero.youtube}
                     aria-label="YouTube"
                     title="YouTube"
                   >
@@ -297,8 +300,15 @@ export default function Portfolio() {
                     </svg>
                   </a>
                 ) : null}
-                {destinations.email ? (
-                  <a href={destinations.email} aria-label="Email" title="Email">
+                {(["whatsapp", "x", "instagram", "threads"] as const).map(name =>
+                  hero[name] && (
+                    <a key={name} href={hero[name]} aria-label={catalog[name][0]} title={catalog[name][0]}>
+                      <LinkLogo name={name} />
+                    </a>
+                  )
+                )}
+                {hero.email ? (
+                  <a href={hero.email} aria-label="Email" title="Email">
                     <Mail />
                   </a>
                 ) : null}

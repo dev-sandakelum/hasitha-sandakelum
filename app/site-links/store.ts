@@ -1,32 +1,36 @@
 import "server-only";
 import { request } from "../feedback/store";
-import { keys, defaults, normalize, catalog, type Destinations } from "./model";
+import { keys, defaults, normalize, catalog, heroKeys, type LinkSettings } from "./model";
 
 export async function siteLinks(input?: unknown) {
-  const destinations = { ...defaults };
+  const destinations: LinkSettings = { ...defaults };
   if (input !== undefined) {
     if (
       !input ||
       typeof input !== "object" ||
-      Object.keys(input).length !== keys.length
+      Object.keys(input).some(k => k !== "hiddenInHero" && !Object.hasOwn(catalog, k))
     )
       throw Error("Invalid settings");
+    const settings = input as LinkSettings;
+    const hidden = settings.hiddenInHero ?? [];
+    if (!Array.isArray(hidden) || hidden.some(k => !heroKeys.includes(k)))
+      throw Error("Invalid hero visibility");
+    destinations.hiddenInHero = [...new Set(hidden)];
     for (const key of keys) {
-      const value = normalize(key, (input as Destinations)[key]);
+      const value = normalize(key, settings[key]);
       if (value === null) throw Error("Invalid " + catalog[key][0]);
       destinations[key] = value;
     }
   }
-  const [row] = await request<{ destinations: Partial<Destinations> }[]>(
+  const [row] = await request<{ destinations: Partial<LinkSettings> }[]>(
     "site_links?id=eq.true&select=destinations",
     input === undefined ? "GET" : "PATCH",
     input === undefined ? undefined : { destinations },
   );
   if (!row) throw Error("Missing link settings");
-  return Object.fromEntries(
-    keys.map((k) => [
-      k,
-      normalize(k, row.destinations[k] ?? defaults[k]) ?? "",
-    ]),
-  ) as Destinations;
+  for (const k of keys)
+    destinations[k] = normalize(k, row.destinations[k] ?? defaults[k]) ?? "";
+  const hidden = row.destinations.hiddenInHero;
+  destinations.hiddenInHero = heroKeys.filter(k => Array.isArray(hidden) && hidden.includes(k));
+  return destinations;
 }

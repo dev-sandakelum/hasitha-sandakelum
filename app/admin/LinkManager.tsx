@@ -6,13 +6,14 @@ import {
   defaults,
   keys,
   normalize,
-  type Destinations,
+  heroKeys,
+  type LinkSettings,
   type Key,
 } from "../site-links/model";
 import admin from "./admin.module.css";
 import s from "./links.module.css";
 
-async function request(config?: Destinations) {
+async function request(config?: LinkSettings) {
   const res = await fetch("/admin/sources", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-PersonalHQ": "1" },
@@ -27,10 +28,10 @@ async function request(config?: Destinations) {
     throw Error(
       "Could not " + (config ? "save" : "load") + " links. Please retry.",
     );
-  return (await res.json()) as Destinations;
+  return (await res.json()) as LinkSettings;
 }
 const groups: Record<string, Key[]> = {
-  "Profiles and email": ["github", "linkedin", "youtube", "email"],
+  "Profiles and email": ["github", "linkedin", "youtube", "whatsapp", "x", "instagram", "threads", "email"],
   "Portfolio shortcuts": ["vscode", "microsoft", "viewProjects", "cv"],
   "Site navigation": [
     "home",
@@ -45,7 +46,7 @@ const groups: Record<string, Key[]> = {
   ],
 };
 export default function LinkManager() {
-  const [links, set] = useState<Destinations>();
+  const [links, set] = useState<LinkSettings>();
   const [message, report] = useState("");
   const [busy, wait] = useState(false);
   const [dirty, mark] = useState(false);
@@ -107,8 +108,8 @@ export default function LinkManager() {
         </button>
       </div>
       <p>
-        Clear a field to hide its link. LinkedIn updates both the hero and
-        contact section. Open a destination to check it before saving.
+        Turn off “Show in hero” to hide a link only in the homepage intro.
+        Clear its address to hide it everywhere.
       </p>
       {Object.entries(groups).map(([title, items]) => (
         <fieldset key={title} disabled={busy}>
@@ -118,7 +119,28 @@ export default function LinkManager() {
               label = catalog[k][0];
             return (
               <div key={k} className={s.line}>
-                <label htmlFor={k}>{label}</label>
+                <div>
+                  <label htmlFor={k}>{label}</label>
+                  {heroKeys.includes(k) && (
+                    <button
+                      type="button"
+                      className={s.visibility}
+                      role="switch"
+                      aria-label={"Show " + label + " in homepage hero"}
+                      aria-checked={!links.hiddenInHero?.includes(k)}
+                      onClick={() => {
+                        const hidden = new Set(links.hiddenInHero);
+                        if (hidden.has(k)) hidden.delete(k);
+                        else hidden.add(k);
+                        set({ ...links, hiddenInHero: [...hidden] });
+                        mark(true);
+                        report("");
+                      }}
+                    >
+                      Show in hero
+                    </button>
+                  )}
+                </div>
                 <div>
                   <input
                     id={k}
@@ -132,7 +154,7 @@ export default function LinkManager() {
                     placeholder={
                       k === "email"
                         ? "name@example.com"
-                        : defaults[k] || "https://…"
+                          : k === "whatsapp" ? "https://whatsapp.com/channel/…" : defaults[k] || "https://…"
                     }
                     onChange={(e) => update(k, e.target.value)}
                   />
