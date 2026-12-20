@@ -1,0 +1,74 @@
+form.manager {
+  max-width: 940px;
+  margin: auto;
+  padding: 0;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.top,
+.line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.top {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 10px 0;
+  z-index: 1;
+  flex-wrap: wrap;
+}
+.top span {
+  margin-left: auto;
+  color: #525b74;
+}
+.manager p,
+.line small {
+  color: #636b80;
+}
+.manager fieldset {
+  min-width: 0;
+  border: 1px solid #e2e4ed;
+  padding: 6px 18px;
+  border-radius: 14px;
+}
+.manager legend {
+  font-weight: 600;
+  padding: 0 6px;
+  font-size: 16px;
+}
+.line {
+  display: grid;
+  grid-template-columns: 165px minmax(0, 1fr) 52px 44px;
+  padding: 12px 0;
+}
+.line + .line {
+  border-top: 1px solid #eef0f6;
+}
+.line a {
+  display: grid;
+  place-items: center;
+  color: #5753ee;
+}
+.line input[aria-invalid="true"] {
+  border-color: #bc2845;
+}
+.manager button:disabled {
+  opacity: 0.6;
+}
+@media (max-width: 700px) {
+  .line {
+    grid-template-columns: minmax(0, 1fr) 40px 42px;
+    gap: 6px;
+  }
+  .line label {
+    grid-column: 1/-1;
+  }
+  .manager fieldset {
+    padding: 6px 10px;
+  }
+  .top span {
+    font-size: 12px;
+  }
+}

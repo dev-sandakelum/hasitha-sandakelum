@@ -156,20 +156,26 @@ html:has(.site) {
   position: relative;
   overflow: hidden;
   background:
-    radial-gradient(ellipse 42% 70% at 72% 48%, #10316b, transparent),
-    linear-gradient(#060a13, #060c1a);
+    radial-gradient(ellipse 38% 85% at 103% 60%, #0745ba, transparent 78%),
+    radial-gradient(ellipse 34% 68% at 74% 42%, #113583, transparent),
+    radial-gradient(ellipse 38% 55% at -8% 98%, #5115a5, transparent),
+    radial-gradient(ellipse 28% 45% at 16% -15%, #06439a, transparent),
+    linear-gradient(115deg, #030b20, #02091a 47%, #021439);
   border-bottom: 1px solid var(--line);
 }
 .hero:before {
   content: "";
   position: absolute;
-  inset: 0 34% 0 0;
-  background: url(/portfolio/assets/crimson.webp) left 60% / cover;
-  opacity: 0.58;
-  mask-image:
-    linear-gradient(90deg, black, transparent),
-    linear-gradient(0deg, black, #0002 75%);
-  mask-composite: intersect;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 86% 115% at 29% -26%,
+      transparent 89%, #406bff18 96%, #20acff85 99.5%,
+      #1262ff45 100%, transparent 105%),
+    radial-gradient(ellipse 79% 102% at 48% -3%,
+      transparent 91%, #7842ff30 98%, #ac58ff99 99.5%,
+      #6323ff52 100%, transparent 105%);
+  mask-image: linear-gradient(90deg, black, transparent 45%, black 93%);
 }
 .hero .wrap {
   position: relative;
@@ -221,21 +227,50 @@ html:has(.site) {
   border-radius: 50%;
 }
 .intro > p:last-of-type {
-  max-width: 26.2em;
-  font-size: clamp(16px, 1.25vw, 17.2px);
+  max-width: min(32em, 44vw);
+  font-size: 15px;
   letter-spacing: -0.015em;
   line-height: 1.6;
   margin-top: 13px;
   color: #cfd4e5;
 }
-.intro p a {
-  color: white;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  font-weight: 600;
-}
 .actions {
-  margin-top: 27px;
+  margin-top: 22px;
+  gap: 14px;
+}
+.actions a {
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font-size: 14px;
+  background: #03092099;
+  border-color: #9285da;
+}
+.actions .primary {
+  background: linear-gradient(110deg, #00bdff, #114bff 49%, #ae20ee);
+  border-color: #a5cfff55;
+  box-shadow: 0 0 18px #2456ff45;
+}
+.shortcuts {
+  display: flex;
+  gap: clamp(8px, 1.2vw, 15px);
+  margin-top: 21px;
+}
+.shortcuts a {
+  display: grid;
+  place-items: center;
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  border: 1px solid #96acff24;
+  background: #28336742;
+  backdrop-filter: blur(12px);
+}
+.shortcuts svg { width: 23px; height: 23px; }
+.shortcuts a:last-child svg { width: 20px; }
+.shortcuts a:hover, .actions a:hover {
+  border-color: #75baff;
+  filter: brightness(1.15);
 }
 .portrait {
   position: absolute;
@@ -323,7 +358,7 @@ html:has(.site) {
 }
 .site .intro p:last-of-type {
   color: #cfd4e5;
-  line-height: 1.6;
+  line-height: 1.42;
 }
 .about strong {
   color: #e0e7f7;
@@ -710,6 +745,7 @@ html:has(.site) {
   }
 }
 @media (max-width: 690px) {
+  .intro > p:last-of-type { max-width: 32em; }
   .hero .wrap {
     display: block;
     padding: 98px 0 0;
@@ -799,6 +835,8 @@ html:has(.site) {
   }
 }
 @media (max-width: 380px) {
+  .actions { gap: 8px; }
+  .actions a { gap: 6px; }
   .cv svg,
   .footer img {
     display: none;

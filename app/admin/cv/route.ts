@@ -1,16 +1,5 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-
-function authorized(req: NextRequest) {
-  const token = process.env.PERSONALHQ_OWNER_TOKEN;
-  const key = Buffer.from(process.env.PERSONALHQ_DATA_KEY || "", "hex");
-  if (!token || key.length !== 32 || req.headers.get("x-personalhq") !== "1") return false;
-  const cookie = req.cookies.get("phq")?.value || "";
-  const expiry = cookie.split(".")[0];
-  const expected = expiry + "." + createHmac("sha256", key).update(token + ":" + expiry).digest("hex");
-  return Number(expiry) > Date.now() && Buffer.byteLength(cookie) === Buffer.byteLength(expected) &&
-    timingSafeEqual(Buffer.from(cookie), Buffer.from(expected));
-}
+import { authorized } from "../owner";
 
 function storage() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

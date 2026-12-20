@@ -1,8 +1,11 @@
 import { Suspense } from "react";
-import Link from "next/link";
+import { io } from "next/cache";
+import { siteLinks } from "../site-links/store";
+import { defaults } from "../site-links/model";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
-import Article, { dateLabel } from "./Article";
+import Article from "./Article";
+import BlogIndex from "./BlogIndex";
 import { published, validId } from "./store";
 import s from "./blog.module.css";
 
@@ -13,68 +16,47 @@ export const metadata = {
 type Props = {
   searchParams: Promise<{ id?: string | string[]; page?: string | string[] }>;
 };
-async function Posts({ searchParams }: Props) {
+async function BlogContent({ searchParams }: Props) {
+  await io();
   const { id, page } = await searchParams;
   if (id !== undefined && !validId(id)) notFound();
   const n =
     typeof page === "string" && /^[1-9]\d{0,5}$/.test(page) ? Number(page) : 1;
-  const posts = await published(id, n).catch(() => null);
-  if (!posts)
-    return <p>Posts are temporarily unavailable. Please try again later.</p>;
-  if (id) {
-    if (!posts.length) notFound();
-    return (
-      <>
-        <a className={s.back} href="/blogs">
-          <ArrowLeft size={15} />
-          All posts
-        </a>
-        <Article post={posts[0]} />
-      </>
-    );
-  }
+  const [posts, links] = await Promise.all([
+    published(id, n).catch(() => null),
+    siteLinks().catch(() => defaults),
+  ]);
+  if (id && posts?.length === 0) notFound();
+  const contact = links.contact === "/#contact" && !links.linkedin && !links.email
+    ? "" : links.contact;
   return (
     <>
-      <h1>Blog</h1>
-      {!posts.length && (
-        <p>
-          {n === 1
-            ? "No posts yet. Check back soon for new articles."
-            : "No more posts."}
-        </p>
-      )}
-      {posts.slice(0, 10).map((post) => (
-        <a className={s.entry} key={post.id} href={"/blogs?id=" + post.id}>
-          <time>{dateLabel(post.published_at!)}</time>
-          <h2>
-            {post.title} <ArrowUpRight size={20} />
-          </h2>
-          {post.summary && <p>{post.summary}</p>}
-        </a>
-      ))}
-      <nav>
-        {n > 1 && <a href={"/blogs?page=" + (n - 1)}>Newer posts</a>}
-        {posts.length > 10 && (
-          <a href={"/blogs?page=" + (n + 1)}>Older posts →</a>
-        )}
-      </nav>
+      <header>
+        {links.portfolio && <a href={links.portfolio} className={s.brand}>Hasitha Sandakelum</a>}
+        {links.blogs && <a href={links.blogs} className={s.blogLink}>Blog</a>}
+        {contact && <a href={contact} className={s.contactLink}>
+          Contact <ArrowUpRight size={15} />
+        </a>}
+      </header>
+      <main>
+        {!posts ? <p>Posts are temporarily unavailable. Please try again later.</p>
+          : id ? <>
+            {links.blogs && <a className={s.back} href={links.blogs}>
+              <ArrowLeft size={15} /> All posts
+            </a>}
+            <Article post={posts[0]} publicPage />
+          </> : <BlogIndex posts={posts.slice(0,10)} page={n} hasNext={posts.length>10} />}
+      </main>
     </>
   );
 }
-export default function Blogs(props: Props) {
+
+export default function Blogs({ searchParams }: Props) {
   return (
     <div className={s.page}>
-      <main>
-        <header>
-          <Link href="/">Hasitha Sandakelum</Link>
-          <Link href="/#contact">
-            Contact <ArrowUpRight size={15} />
-          </Link>
-        </header>
-        <Suspense fallback={<p>Loading posts…</p>}>
-          <Posts {...props} />
-        </Suspense>
-      </main>
+      <Suspense fallback={<div className={s.loading} role="status" aria-label="Loading blog" />}>
+        <BlogContent searchParams={searchParams} />
+      </Suspense>
     </div>
   );
 }

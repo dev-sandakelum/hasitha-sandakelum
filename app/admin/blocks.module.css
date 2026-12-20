@@ -1,0 +1,218 @@
+.editor {
+  min-width: 0;
+  container-type: inline-size;
+}
+.toolbar,
+.actions,
+.palette,
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.toolbar {
+  margin: 12px 0;
+}
+.toolbar strong,
+.actions span {
+  margin-right: auto;
+}
+.editor .toolbar button[aria-pressed="true"] {
+  background: #eeefff;
+  color: #4741ce;
+  border-color: #ceccff;
+}
+.panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@container (min-width:780px) {
+  .panes[data-mode="Split"] {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+}
+.canvas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.palette {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 3px;
+  padding: 6px 0;
+  max-height: 100%;
+}
+.palette button[aria-label] {
+  position: relative;
+  width: 36px;
+  min-height: 0;
+  height: 37px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #505970;
+}
+.palette button svg {
+  width: 18px;
+  height: 18px;
+}
+.palette button:is(:hover, :focus-visible) {
+  background: #e9e9fc;
+  color: #4842cd;
+}
+.palette button:active {
+  background: #d9d8fc;
+}
+.palette button:is(:hover, :focus-visible)::after {
+  content: attr(aria-label);
+  position: absolute;
+  left: calc(100% + 12px);
+  top: 50%;
+  transform: translateY(-50%);
+  background: #171e36;
+  color: white;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.card {
+  scroll-margin-block: 14px;
+}
+.actions button,
+.editor .append {
+  font-size: 13px;
+  padding: 6px 9px;
+  gap: 4px;
+}
+.editor svg {
+  width: 15px;
+  height: 15px;
+}
+.card {
+  position: relative;
+  background: white;
+  border: 1px solid #dfe3ee;
+  border-radius: 12px;
+  padding: 10px 14px 14px;
+  box-shadow: 0 2px 5px #17245405;
+}
+.card:focus-within {
+  border-color: #938ffa;
+}
+.actions {
+  color: #636b80;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.actions button,
+.actions label {
+  border: 0;
+  padding: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+.editor .actions label {
+  position: relative;
+  width: auto;
+  flex: none;
+  margin: 0;
+}
+.actions select,
+.editor .file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  height: 100%;
+  margin: 0;
+}
+.actions label:focus-within,
+.file:focus-within {
+  outline: 2px solid #5753ee;
+}
+.actions .handle {
+  cursor: grab;
+  touch-action: none;
+}
+.editor .card textarea,
+.editor .heading input {
+  padding: 4px;
+  border: none;
+  resize: vertical;
+  font:
+    16px/1.6 var(--font-geist-sans),
+    sans-serif;
+  field-sizing: content;
+}
+.editor .heading input {
+  flex: 1;
+  font-size: 21px;
+  font-weight: 600;
+}
+.editor .heading select {
+  width: auto;
+}
+.editor .card[data-kind="Quote"] textarea {
+  border-left: 3px solid #9896ec;
+  padding-left: 12px;
+  border-radius: 0;
+  font-style: italic;
+}
+.editor textarea.source,
+.editor .card[data-kind="Code"] textarea {
+  background: #f7f8fc;
+  color: #263356;
+  padding: 16px;
+  font:
+    14px/1.65 var(--font-geist-mono),
+    monospace;
+}
+.sourcePane {
+  position: sticky;
+  top: 12px;
+}
+.editor textarea.source {
+  min-height: 420px;
+  height: 62vh;
+  margin: 0;
+  tab-size: 2;
+}
+.media img {
+  width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #f7f8fc;
+}
+.editor label.file {
+  display: inline-block;
+  width: auto;
+  position: relative;
+  overflow: hidden;
+  color: #514bcc;
+  cursor: pointer;
+  margin: 6px 0;
+}
+.editor .append {
+  border-style: dashed;
+  color: #5753ee;
+  padding: 12px;
+}
+@container (max-width:779px) {
+  .sourcePane {
+    position: static;
+  }
+  .panes[data-mode="Split"] .source {
+    min-height: 180px;
+    height: 30vh;
+  }
+}
+.socialPicker {color:#536078;font-size:13px}
+.socialPicker div {display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.socialPicker button[aria-pressed=true] {background:#eeefff;color:#4741ce;border-color:#ceccff}

@@ -1,4 +1,5 @@
 import {createCipheriv,createDecipheriv,createHmac,randomBytes,timingSafeEqual} from "node:crypto";
+import {siteLinks} from "../../site-links/store";
 import {managePosts} from "../../blogs/store";
 import {manageFeedback,request} from "../../feedback/store";
 import {validate,type Task} from "../tasks";
@@ -49,6 +50,11 @@ export async function POST(req:NextRequest){
       return res;
     }
     if(!(Number(expiry)>Date.now()&&equal(cookie,session(expiry))))return reply({error:"Sign in to access REST sources."},401);
+    if(action==="links-list")return reply(await siteLinks());
+    if(action==="links-save"){
+      if(!config)return reply({error:"Missing destinations."},400);
+      return reply(await siteLinks(config));
+    }
     if(typeof action==="string"&&action.startsWith("blog-"))return reply(await managePosts(action,post));
     if(["feedback-list","feedback-state","feedback-responses"].includes(action))return reply(await manageFeedback(action,id,before,closed));
     if(action==="tasks-list")return reply(await request<Task[]>("admin_tasks?select=*&order=id"));

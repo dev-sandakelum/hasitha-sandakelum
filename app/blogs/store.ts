@@ -1,4 +1,5 @@
 import "server-only";
+import { uploadedImage } from "./images";
 import { request } from "../feedback/store";
 
 export type Post = {
@@ -20,7 +21,7 @@ export function published(id: string | undefined, page: number) {
   if (id !== undefined && !validId(id)) return Promise.resolve([]);
   const filter = id
     ? "id=eq." + id
-    : "select=id,title,summary,published_at&order=published_at.desc,id.desc&limit=11&offset=" +
+    : "select=id,title,summary,cover,body,published_at&order=published_at.desc,id.desc&limit=11&offset=" +
       (page - 1) * 10;
   return request<Post[]>(table + "status=eq.published&" + filter);
 }
@@ -44,7 +45,11 @@ export async function managePosts(action: string, input: Post) {
     return { error: "Invalid post." };
   if (status === "published" && (!title.trim() || !body.trim()))
     return { error: "Add a title and Markdown body before publishing." };
-  if (cover && (!URL.canParse(cover) || new URL(cover).protocol !== "https:"))
+  if (
+    cover &&
+    !uploadedImage(cover, input.id) &&
+    (!URL.canParse(cover) || new URL(cover).protocol !== "https:")
+  )
     return { error: "Use an HTTPS cover image URL." };
   const fields = { title, body, summary, cover, status };
   const matches = (row?: Post) =>

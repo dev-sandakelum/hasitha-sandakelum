@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import NotFound from "@/components/NotFound";
 import { PageLoader } from "@/components/FlowLoader";
 import { birthdayId } from "./birthday";
@@ -72,7 +72,7 @@ function ResponseForm({ id }: { id: string }) {
       <header className={s.author}><span aria-hidden />Hasitha Sandakelum</header>
       {!form ? <Birthday send={send} status={status} error={error} /> : status === "sent" ? <div role="status">
         <h1>Thanks for your feedback.</h1>
-        <Link href="/">Back to portfolio</Link>
+        <Link name="portfolio">Back to portfolio</Link>
       </div> : <>
         <h1>{form.title}</h1>
         <form onSubmit={send}>

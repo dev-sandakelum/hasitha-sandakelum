@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SiteLink";
 import { ArrowLeft } from "lucide-react";
 import styles from "./not-found.module.css";
 
@@ -10,10 +10,10 @@ export default function NotFound({ form = false }: { form?: boolean }) {
       </div>
       <h1>{form ? "Form not found" : "Page not found"}</h1>
       <p>{form ? "Check the form link or ask the sender for a new one." : "This page may have moved, or the link may be incomplete."}</p>
-      <Link className={styles.back} href="/">
+      <Link className={styles.back} name="portfolio">
         <ArrowLeft size={18} aria-hidden /> Back to portfolio
       </Link>
-      {form && <Link href="/feedback?id=example" className={styles.example}>Open the example form</Link>}
+      {form && <Link name="example" className={styles.example}>Open the example form</Link>}
     </main>
   );
 }

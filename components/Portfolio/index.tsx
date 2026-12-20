@@ -4,7 +4,8 @@ import Image from "next/image";
 import {
   FileText,
   MapPin,
-  LayoutGrid,
+  ArrowRight,
+  Mail,
   Clock,
   Code2,
   Layers,
@@ -22,7 +23,8 @@ import {
 import s from "./portfolio.module.css";
 
 const base = "/portfolio/assets/";
-const links = ["Home", "About", "Skills", "Projects", "Journey", "Contact"];
+import { sections as links, type Key } from "@/app/site-links/model";
+import { useSiteLinks } from "@/components/SiteLink";
 const history = [
   [
     "Experience",
@@ -82,6 +84,12 @@ function Title({
   );
 }
 export default function Portfolio() {
+  const destinations = useSiteLinks();
+  const hasContact = !!(destinations.linkedin || destinations.email);
+  useEffect(() => {
+    if (hasContact && location.hash === "#contact")
+      document.getElementById("contact")?.scrollIntoView();
+  }, [hasContact]);
   const [menu, setMenu] = useState(false),
     [filter, setFilter] = useState("All"),
     [detail, setDetail] = useState("");
@@ -93,12 +101,14 @@ export default function Portfolio() {
   useEffect(() => {
     const update = () =>
       setActive(
-        window.scrollY + innerHeight >=
-          document.documentElement.scrollHeight - 2
+        hasContact &&
+          window.scrollY + innerHeight >=
+            document.documentElement.scrollHeight - 2
           ? "Contact"
           : (links
               .filter(
                 (link) =>
+                  (link !== "Contact" || hasContact) &&
                   (document
                     .getElementById(link.toLowerCase())
                     ?.getBoundingClientRect().top ?? Infinity) < 145,
@@ -114,7 +124,12 @@ export default function Portfolio() {
           minute: "2-digit",
         }).format(now),
       );
-      setYear(new Intl.DateTimeFormat("en", { timeZone: "Asia/Colombo", year: "numeric" }).format(now));
+      setYear(
+        new Intl.DateTimeFormat("en", {
+          timeZone: "Asia/Colombo",
+          year: "numeric",
+        }).format(now),
+      );
     };
     const escape = (e: KeyboardEvent) => {
       if (e.key === "Escape") setMenu(false);
@@ -129,35 +144,40 @@ export default function Portfolio() {
       window.removeEventListener("scroll", update);
       window.removeEventListener("keydown", escape);
     };
-  }, []);
+  }, [hasContact]);
   return (
     <div className={s.site}>
       <header data-solid={menu || active !== "Home"} className={s.header}>
         <div className={s.wrap}>
-          <a className={s.brand} href="#home">
-            Hasitha Sandakelum
-          </a>
+          {destinations.home ? (
+            <a className={s.brand} href={destinations.home}>
+              Hasitha Sandakelum
+            </a>
+          ) : (
+            <span className={s.brand}>Hasitha Sandakelum</span>
+          )}
           <nav className={menu ? s.open : ""}>
-            {links.map((x) => (
-              <a
-                aria-current={active === x ? "location" : undefined}
-                key={x}
-                href={"#" + x.toLowerCase()}
-                onClick={() => setMenu(false)}
-              >
-                {x}
-              </a>
-            ))}
-            <a href="/blogs">Blogs</a>
+            {links.map(
+              (x) =>
+                destinations[x.toLowerCase() as Key] && (
+                  <a
+                    aria-current={active === x ? "location" : undefined}
+                    key={x}
+                    href={destinations[x.toLowerCase() as Key]}
+                    onClick={() => setMenu(false)}
+                  >
+                    {x}
+                  </a>
+                ),
+            )}
+            {destinations.blogs ? <a href={destinations.blogs}>Blogs</a> : null}
           </nav>
           <div className={s.headerActions}>
-            <a
-              className={s.cv}
-              href="/cv"
-              download
-            >
-              <FileText size={16} /> Download CV
-            </a>
+            {destinations.cv ? (
+              <a className={s.cv} href={destinations.cv} download>
+                <FileText size={16} /> Download CV
+              </a>
+            ) : null}
             <button
               className={s.menu}
               aria-label="Toggle menu"
@@ -186,26 +206,102 @@ export default function Portfolio() {
                 Full-stack Developer <b /> Content Creator
               </p>
               <p>
-                I’m a co-founder of{" "}
-                <a onClick={() => setFilter("All")} href="#experience">
-                  Ektazept
-                </a>
-                . I build open-source tools and share what I learn in Sinhala
-                and English.
+                I’m a passionate developer, always exploring new technologies to
+                build innovative solutions and share knowledge with the
+                community.
               </p>
               <div className={s.actions}>
-                <a className={s.primary} href="#projects">
-                  <LayoutGrid size={18} />
-                  View projects
-                </a>
-                <a
-                  className={s.secondary}
-                  href="https://www.linkedin.com/in/hasitha-sandakelum/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <b className={s.in}>in</b>LinkedIn
-                </a>
+                {destinations.viewProjects ? (
+                  <a className={s.primary} href={destinations.viewProjects}>
+                    <Code2 size={20} />
+                    View Projects
+                    <ArrowRight size={17} />
+                  </a>
+                ) : null}
+                {destinations.linkedin ? (
+                  <a
+                    className={s.secondary}
+                    href={destinations.linkedin}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <b className={s.in}>in</b>LinkedIn
+                  </a>
+                ) : null}
+              </div>
+              <div className={s.shortcuts}>
+                {destinations.github ? (
+                  <a
+                    href={destinations.github}
+                    aria-label="GitHub"
+                    title="GitHub"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      aria-hidden="true"
+                    >
+                      <path d="M12 .7a11.5 11.5 0 0 0-3.64 22.41c.58.11.79-.25.79-.55v-2.14c-3.21.7-3.89-1.36-3.89-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.11-.75.41-1.26.74-1.55-2.56-.29-5.26-1.28-5.26-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.16 1.18a11 11 0 0 1 5.76 0c2.19-1.49 3.15-1.18 3.15-1.18.64 1.59.24 2.76.12 3.05.74.81 1.18 1.84 1.18 3.1 0 4.43-2.69 5.69-5.26 5.68.42.36.79 1.06.79 2.14v3.15c0 .31.2.67.79.55A11.5 11.5 0 0 0 12 .7Z" />
+                    </svg>
+                  </a>
+                ) : null}
+                {destinations.vscode ? (
+                  <a
+                    href={destinations.vscode}
+                    aria-label="Developer skills"
+                    title="Developer skills"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        fill="#087acc"
+                        d="M1 7l3-2 13 10V9L4 19l-3-2 6-5z"
+                      />
+                      <path
+                        fill="#19aaff"
+                        d="M1 17L17 1l6 3v16l-6 3L1 7l3-2 13 11V8L4 19z"
+                      />
+                      <path fill="#087acc" d="M17 1l6 3v16l-6 3z" />
+                    </svg>
+                  </a>
+                ) : null}
+                {destinations.microsoft ? (
+                  <a
+                    href={destinations.microsoft}
+                    onClick={() => setFilter("Volunteering")}
+                    aria-label="Microsoft volunteering"
+                    title="Microsoft volunteering"
+                  >
+                    <Image
+                      src={base + "microsoft.svg"}
+                      width={20}
+                      height={20}
+                      alt=""
+                    />
+                  </a>
+                ) : null}
+                {destinations.youtube ? (
+                  <a
+                    href={destinations.youtube}
+                    aria-label="YouTube"
+                    title="YouTube"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <rect
+                        y="3.5"
+                        width="24"
+                        height="17"
+                        rx="5"
+                        fill="#ff0025"
+                      />
+                      <path d="M10 8.5v7l6-3.5z" fill="white" />
+                    </svg>
+                  </a>
+                ) : null}
+                {destinations.email ? (
+                  <a href={destinations.email} aria-label="Email" title="Email">
+                    <Mail />
+                  </a>
+                ) : null}
               </div>
             </div>
             <div className={s.portrait}>
@@ -322,7 +418,13 @@ export default function Portfolio() {
                 <article key={name} className={s.project}>
                   <div className={s.projectVisual} data-kind={i}>
                     {i === 0 ? (
-                      <Image src={base + "chasse-window.png"} alt="Chassé Studio editing a Next.js routing slide" width={1042} height={596} sizes="(max-width: 800px) 100vw, 50vw" />
+                      <Image
+                        src={base + "chasse-window.png"}
+                        alt="Chassé Studio editing a Next.js routing slide"
+                        width={1042}
+                        height={596}
+                        sizes="(max-width: 800px) 100vw, 50vw"
+                      />
                     ) : (
                       <Image
                         src={base + "nexera.jpg"}
@@ -405,25 +507,33 @@ export default function Portfolio() {
             </div>
           </div>
         </section>
-        <section id="contact" className={s.contact}>
+        <section
+          hidden={!destinations.linkedin && !destinations.email}
+          id="contact"
+          className={s.contact}
+        >
           <div className={s.wrap}>
             <div>
               <Title small="Contact">
                 Let’s <em>talk.</em>
               </Title>
-              <p>
-                Have a project in mind or a question about my work? Send me a
-                message on LinkedIn.
-              </p>
+              <p>Have a project in mind or a question about my work?</p>
             </div>
-            <a
-              className={s.primary}
-              href="https://www.linkedin.com/in/hasitha-sandakelum/"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <b className={s.in}>in</b>Connect on LinkedIn
-            </a>
+            {destinations.linkedin ? (
+              <a
+                className={s.primary}
+                href={destinations.linkedin}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <b className={s.in}>in</b>Connect on LinkedIn
+              </a>
+            ) : destinations.email ? (
+              <a href={destinations.email} className={s.primary}>
+                <Mail />
+                Email me
+              </a>
+            ) : null}
           </div>
         </section>
       </main>
@@ -431,7 +541,9 @@ export default function Portfolio() {
         <div className={s.wrap}>
           <Image src={base + "monogram.svg"} alt="" width={32} height={26} />
           <span>© {year} Hasitha Sandakelum</span>
-          <a href="#home">Back to top ↑</a>
+          {destinations.home ? (
+            <a href={destinations.home}>Back to top ↑</a>
+          ) : null}
         </div>
       </footer>
       <dialog
@@ -455,7 +567,13 @@ export default function Portfolio() {
               : "A learning platform for notes, PDFs, quizzes, and progress tracking."}
           </p>
           {detail === "Chassé Studio" ? (
-            <Image src={base + "chasse-editor.png"} alt="Chassé Studio slide editor showing static routes, dynamic routes and route groups" width={1603} height={906} sizes="(max-width: 1100px) 92vw, 1000px" />
+            <Image
+              src={base + "chasse-editor.png"}
+              alt="Chassé Studio slide editor showing static routes, dynamic routes and route groups"
+              width={1603}
+              height={906}
+              sizes="(max-width: 1100px) 92vw, 1000px"
+            />
           ) : (
             <>
               <h3>

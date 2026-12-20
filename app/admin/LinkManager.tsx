@@ -1,0 +1,178 @@
+"use client";
+import { useState, useEffect } from "react";
+import { ExternalLink, RotateCcw } from "lucide-react";
+import {
+  catalog,
+  defaults,
+  keys,
+  normalize,
+  type Destinations,
+  type Key,
+} from "../site-links/model";
+import admin from "./admin.module.css";
+import s from "./links.module.css";
+
+async function request(config?: Destinations) {
+  const res = await fetch("/admin/sources", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-PersonalHQ": "1" },
+    body: JSON.stringify({
+      action: config ? "links-save" : "links-list",
+      config,
+    }),
+  });
+  if (res.status === 401)
+    throw Error("Sign in through Settings to manage links.");
+  if (!res.ok)
+    throw Error(
+      "Could not " + (config ? "save" : "load") + " links. Please retry.",
+    );
+  return (await res.json()) as Destinations;
+}
+const groups: Record<string, Key[]> = {
+  "Profiles and email": ["github", "linkedin", "youtube", "email"],
+  "Portfolio shortcuts": ["vscode", "microsoft", "viewProjects", "cv"],
+  "Site navigation": [
+    "home",
+    "about",
+    "skills",
+    "projects",
+    "journey",
+    "contact",
+    "blogs",
+    "portfolio",
+    "example",
+  ],
+};
+export default function LinkManager() {
+  const [links, set] = useState<Destinations>();
+  const [message, report] = useState("");
+  const [busy, wait] = useState(false);
+  const [dirty, mark] = useState(false);
+  useEffect(() => {
+    request()
+      .then(set)
+      .catch((e) => report(e.message));
+  }, []);
+  if (!links)
+    return (
+      <section>
+        <h1>Links</h1>
+        {message ? (
+          <>
+            <p role="alert">{message}</p>
+            <a href="#settings">Open Settings</a>
+            <button onClick={() => location.reload()}>Retry</button>
+          </>
+        ) : (
+          <p>Loading links…</p>
+        )}
+      </section>
+    );
+  const invalid = keys.some((k) => normalize(k, links[k]) === null);
+  function update(k: Key, value: string) {
+    set((old) => old && { ...old, [k]: value });
+    mark(true);
+    report("");
+  }
+  return (
+    <form
+      className={s.manager}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (busy || invalid) return;
+        wait(true);
+        try {
+          set(await request(links));
+          mark(false);
+          report("Links saved.");
+        } catch {
+          report(
+            "Save failed. Your edits are still here. Check your session and retry.",
+          );
+        } finally {
+          wait(false);
+        }
+      }}
+    >
+      <div className={s.top}>
+        <h1>Links</h1>
+        <span role="status">
+          {invalid
+            ? "Check highlighted links."
+            : message || (dirty ? "Unsaved changes" : "")}
+        </span>
+        <button className={admin.primary} disabled={busy || invalid || !dirty}>
+          {busy ? "Saving…" : "Save changes"}
+        </button>
+      </div>
+      <p>
+        Clear a field to hide its link. LinkedIn updates both the hero and
+        contact section. Open a destination to check it before saving.
+      </p>
+      {Object.entries(groups).map(([title, items]) => (
+        <fieldset key={title} disabled={busy}>
+          <legend>{title}</legend>
+          {items.map((k) => {
+            const url = normalize(k, links[k]),
+              label = catalog[k][0];
+            return (
+              <div key={k} className={s.line}>
+                <label htmlFor={k}>{label}</label>
+                <div>
+                  <input
+                    id={k}
+                    aria-invalid={url === null}
+                    autoComplete="off"
+                    value={
+                      k === "email"
+                        ? links[k].replace(/^mailto:/i, "")
+                        : links[k]
+                    }
+                    placeholder={
+                      k === "email"
+                        ? "name@example.com"
+                        : defaults[k] || "https://…"
+                    }
+                    onChange={(e) => update(k, e.target.value)}
+                  />
+                  {url === null && (
+                    <small role="alert">
+                      {k === "email"
+                        ? "Enter a valid email address."
+                        : "Enter a valid HTTPS " +
+                          (defaults[k]
+                            ? "URL or known site path."
+                            : label + " profile URL.")}
+                    </small>
+                  )}
+                </div>
+                {url ? (
+                  <a
+                    aria-label={"Test " + label}
+                    title="Open destination"
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <ExternalLink />
+                  </a>
+                ) : (
+                  <small>Hidden</small>
+                )}
+                <button
+                  type="button"
+                  onClick={() => update(k, defaults[k])}
+                  aria-label={"Reset " + label}
+                  title={defaults[k] ? "Restore " + defaults[k] : "Clear"}
+                >
+                  <RotateCcw />
+                </button>
+              </div>
+            );
+          })}
+        </fieldset>
+      ))}
+    </form>
+  );
+}

@@ -1,5 +1,9 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { FileText, PenLine, Eye, Copy } from "lucide-react";
+import tools from "./blocks.module.css";
+import { maxBytes, uploadedImage } from "../blogs/images";
+import BlockEditor from "./BlockEditor";
 import Article from "../blogs/Article";
 import type { Post } from "../blogs/store";
 import s from "../blogs/blog.module.css";
@@ -20,10 +24,19 @@ async function api<T>(action: string, post?: Partial<Post>): Promise<T> {
     );
   return data;
 }
+const views = { Details: FileText, Editor: PenLine, Preview: Eye };
+type View = keyof typeof views;
+
 export default function BlogManager() {
+  const [dock, setDock] = useState<HTMLFieldSetElement | null>(null);
   const [posts, list] = useState<Post[] | null>(null);
   const [post, edit] = useState<Post | null>(null);
-  const [preview, show] = useState(false);
+  const [view, setView] = useState<View>("Details");
+  const documentPane = useRef<HTMLDivElement>(null);
+  function show(next: View) {
+    setView(next);
+    documentPane.current?.scrollTo(0, 0);
+  }
   const [message, notify] = useState("");
   const [busy, wait] = useState(false);
   const [dirty, change] = useState(false);
@@ -49,18 +62,42 @@ export default function BlogManager() {
     void run(async () => {
       const data = await api<Post>("read", { id });
       edit(data);
-      show(preview);
+      show(preview ? "Preview" : "Editor");
       change(false);
     });
   }
-  function save(data: Post, status: Post["status"]) {
+  function save(data: Post, status: Post["status"], fromList = false) {
+    const unpublishing = data.status === "published" && status === "draft";
+    if (
+      unpublishing &&
+      !confirm(
+        `Unpublish “${data.title || "Untitled"}”? This will hide the article and save ${dirty ? "your edits" : "it"} as a private draft.`,
+      )
+    )
+      return;
+    if (
+      fromList &&
+      !unpublishing &&
+      !confirm(`Publish “${data.title || "Untitled"}” for everyone to read?`)
+    )
+      return;
     void run(async () => {
-      const saved = await api<Post>("save", { ...data, status });
-      edit(saved);
+      // List rows omit the body and cover. Never save a partial article.
+      const full = fromList ? await api<Post>("read", { id: data.id }) : data;
+      if (full.updated_at !== data.updated_at)
+        throw Error(
+          "This post changed elsewhere. Reload before changing visibility.",
+        );
+      const saved = await api<Post>("save", { ...full, status });
+      if (!fromList) edit(saved);
       change(false);
       list((old) => [saved, ...(old ?? []).filter((x) => x.id !== saved.id)]);
       notify(
-        status === "published" ? "Published successfully." : "Draft saved.",
+        unpublishing
+          ? "Unpublished and saved as a private draft."
+          : status === "published"
+            ? "Published successfully."
+            : "Draft saved.",
       );
     });
   }
@@ -77,130 +114,258 @@ export default function BlogManager() {
       updated_at: "",
     };
     edit(draft);
-    show(false);
+    show("Details");
     save(draft, "draft");
   }
-  const link = "/blogs?id=" + post?.id;
+  function upload(file: File, inline?: (src: string, alt: string) => void) {
+    if (!post) return;
+    void run(async () => {
+      if (file.size > maxBytes) throw Error("Choose an image up to 4 MB.");
+      notify("Uploading image…");
+      const res = await fetch("/admin/blog-image?post=" + post.id, {
+        method: "POST",
+        headers: { "X-PersonalHQ": "1" },
+        body: file,
+      });
+      const data = await res.json();
+      if (!res.ok) throw Error(data.error || "Upload failed. Please retry.");
+      if (inline) {
+        const alt = file.name
+          .replace(/\.[^.]+$/, "")
+          .replace(/[^\p{L}\p{N} _-]/gu, "");
+        inline(data.src, alt);
+      } else edit({ ...post, cover: data.src });
+      change(true);
+      notify("Image uploaded. Save or publish to keep the change.");
+    });
+  }
   return (
-    <section className={s.manager}>
-      <header className={s.row}>
-        <h1>{post ? "Quick write" : "Blogs"}</h1>
-        {post ? (
-          <button
-            disabled={busy}
-            onClick={() => {
-              if (!dirty || confirm("Discard unsaved changes?")) {
-                edit(null);
-                notify("");
-              }
-            }}
-          >
-            All posts
-          </button>
-        ) : (
-          posts && (
-            <button disabled={busy} className={admin.primary} onClick={create}>
-              + New post
-            </button>
-          )
-        )}
-      </header>
-      <p role="status">{message}</p>
-      {!posts ? (
-        <a href="#settings">
-          {message ? "Open Settings" : "Checking owner access…"}
-        </a>
-      ) : !post ? (
-        <>
-          {!posts.length && (
-            <p>No posts yet. Select New post to start writing.</p>
-          )}
-          {posts.map((p) => (
-            <div className={s.row} key={p.id}>
-              <div>
-                <small>{p.status}</small>
-                <h2>{p.title || "Untitled draft"}</h2>
-              </div>
-              <button disabled={busy} onClick={() => open(p.id, true)}>
-                Preview
-              </button>
-              <button disabled={busy} onClick={() => open(p.id)}>
-                Edit
-              </button>
-            </div>
-          ))}
-        </>
-      ) : (
-        <>
-          {post.status === "published" && (
-            <div className={s.row}>
-              <a href={link} target="_blank" rel="noreferrer">
-                {link}
-              </a>
-              <button
-                onClick={() =>
-                  navigator.clipboard.writeText(location.origin + link).then(
-                    () => notify("Link copied."),
-                    () => notify("Copy the link manually."),
-                  )
-                }
-              >
-                Copy link
-              </button>
-            </div>
-          )}
-          <fieldset disabled={busy}>
-            <div className={s.row}>
-              <button onClick={() => show(!preview)}>
-                {preview ? "Edit" : "Preview"}
-              </button>
-              {post.status === "draft" && (
-                <button onClick={() => save(post, "draft")}>Save draft</button>
-              )}
-              <button
-                className={admin.primary}
-                onClick={() => save(post, "published")}
-              >
-                {post.status === "published" ? "Publish changes" : "Publish"}
-              </button>
-            </div>
-            {preview ? (
-              <Article post={post} />
-            ) : (
-              <form className={s.editor} onSubmit={(e) => e.preventDefault()}>
-                {(["title", "summary", "cover"] as const).map((key) => (
-                  <label key={key}>
-                    {key === "cover"
-                      ? "Cover image URL (optional)"
-                      : key === "summary"
-                        ? "Summary (optional)"
-                        : "Title"}
-                    <input
-                      value={post[key]}
-                      onChange={(e) => {
-                        edit({ ...post, [key]: e.target.value });
-                        change(true);
-                      }}
-                    />
-                  </label>
-                ))}
-                <label>
-                  Markdown
-                  <textarea
-                    placeholder="Write or paste Markdown here…"
-                    rows={16}
-                    value={post.body}
-                    onChange={(e) => {
-                      edit({ ...post, body: e.target.value });
-                      change(true);
-                    }}
-                  />
-                </label>
-              </form>
-            )}
-          </fieldset>
-        </>
+    <div className={s.workspace}>
+      {post && (
+        <fieldset
+          className={s.dock}
+          ref={setDock}
+          disabled={busy}
+          aria-label="Blog tools"
+        >
+          <div className={tools.palette} role="group" aria-label="Post view">
+            {(Object.keys(views) as View[]).map((name) => {
+              const Icon = views[name];
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  aria-label={name}
+                  aria-pressed={view === name}
+                  onClick={() => show(name)}
+                >
+                  <Icon aria-hidden="true" />
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
       )}
-    </section>
+      <div className={s.document} ref={documentPane}>
+        <section
+          className={s.manager}
+          data-writing={!!post}
+        >
+          <header className={s.blogBar}>
+            <h1>
+              {post ? (view === "Details" ? "Post details" : view) : "Blogs"}
+            </h1>
+            {post ? (
+              <button
+                disabled={busy}
+                onClick={() => {
+                  if (!dirty || confirm("Discard unsaved changes?")) {
+                    edit(null);
+                    notify("");
+                  }
+                }}
+              >
+                All posts
+              </button>
+            ) : (
+              posts && (
+                <button
+                  disabled={busy}
+                  className={admin.primary}
+                  onClick={create}
+                >
+                  + New post
+                </button>
+              )
+            )}
+            {post && (
+              <>
+                <button disabled={busy} onClick={() => save(post, "draft")}>
+                  {post.status === "published" ? "Unpublish" : "Save draft"}
+                </button>
+                <button
+                  disabled={busy}
+                  className={admin.primary}
+                  onClick={() => save(post, "published")}
+                >
+                  {post.status === "published" ? "Publish changes" : "Publish"}
+                </button>
+              </>
+            )}
+          </header>
+          <p role="status">{message}</p>
+          {!posts ? (
+            <a href="#settings">
+              {message ? "Open Settings" : "Checking owner access…"}
+            </a>
+          ) : !post ? (
+            <>
+              {!posts.length && (
+                <p>No posts yet. Select New post to start writing.</p>
+              )}
+              {posts.map((p) => (
+                <div className={s.row} key={p.id}>
+                  <div>
+                    <small>{p.status}</small>
+                    <h2>{p.title || "Untitled draft"}</h2>
+                  </div>
+                  {p.status === "published" && (
+                    <button
+                      title="Copy link"
+                      aria-label={"Copy link to " + p.title}
+                      onClick={async () => {
+                        const url = location.origin + "/blogs?id=" + p.id;
+                        try {
+                          await navigator.clipboard.writeText(url);
+                          notify("Link copied.");
+                        } catch {
+                          window.prompt("Copy article link", url);
+                        }
+                      }}
+                    >
+                      <Copy />
+                    </button>
+                  )}
+                  <button disabled={busy} onClick={() => open(p.id, true)}>
+                    Preview
+                  </button>
+                  <button disabled={busy} onClick={() => open(p.id)}>
+                    Edit
+                  </button>
+                  <button
+                    disabled={busy}
+                    className={p.status === "draft" ? admin.primary : undefined}
+                    onClick={() =>
+                      save(
+                        p,
+                        p.status === "published" ? "draft" : "published",
+                        true,
+                      )
+                    }
+                  >
+                    {p.status === "published" ? "Unpublish" : "Publish"}
+                  </button>
+                </div>
+              ))}
+            </>
+          ) : (
+            <>
+              <fieldset disabled={busy}>
+                {view === "Preview" && <Article post={post} />}
+                <div hidden={view === "Preview"}>
+                  <form
+                    className={s.editor}
+                    onSubmit={(e) => e.preventDefault()}
+                  >
+                    {view === "Details" && (
+                      <>
+                        {(["title", "summary"] as const).map((key) => (
+                          <label key={key}>
+                            {key === "summary" ? "Summary (optional)" : "Title"}
+                            <input
+                              value={post[key]}
+                              onChange={(e) => {
+                                edit({ ...post, [key]: e.target.value });
+                                change(true);
+                              }}
+                            />
+                          </label>
+                        ))}
+                        <div>
+                          <strong>Cover image (optional)</strong>
+                          {(uploadedImage(post.cover, post.id) ||
+                            post.cover.startsWith("https://")) && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              className={s.thumbnail}
+                              src={post.cover}
+                              alt="Cover preview"
+                              referrerPolicy="no-referrer"
+                            />
+                          )}
+                          <div className={s.uploads}>
+                            <label>
+                              {post.cover ? "Replace cover" : "Upload cover"}
+                              <input
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  if (file) upload(file);
+                                  e.target.value = "";
+                                }}
+                              />
+                            </label>
+                            {post.cover && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  edit({ ...post, cover: "" });
+                                  change(true);
+                                  notify("");
+                                }}
+                              >
+                                Remove cover
+                              </button>
+                            )}
+                          </div>
+                          <small>
+                            JPEG, PNG or WebP · Up to 4 MB per image
+                          </small>
+                          {!uploadedImage(post.cover, post.id) && (
+                            <input
+                              aria-label="Cover image URL"
+                              placeholder="Or paste an HTTPS image URL"
+                              value={post.cover}
+                              onChange={(e) => {
+                                edit({ ...post, cover: e.target.value });
+                                change(true);
+                              }}
+                            />
+                          )}
+                        </div>
+                      </>
+                    )}
+                    <div hidden={view !== "Editor"}>
+                      <BlockEditor
+                        dock={view === "Editor" ? dock : null}
+                        key={post.id}
+                        postId={post.id}
+                        body={post.body}
+                        upload={upload}
+                        onChange={(body) => {
+                          edit({ ...post, body });
+                          change(true);
+                        }}
+                      />
+                    </div>
+                  </form>
+                </div>
+              </fieldset>
+            </>
+          )}
+        </section>
+      </div>
+    </div>
   );
 }

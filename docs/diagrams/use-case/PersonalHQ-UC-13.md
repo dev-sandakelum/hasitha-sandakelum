@@ -45,13 +45,25 @@ The owner writes and publishes posts quickly. Readers browse published posts at 
 
 ## Recommended fast writing workflow
 
-Use an owner-only **Admin → Blogs → Quick write** page with a title field and a Markdown editor. Allow paste or drag-and-drop for Markdown text and preview it before publishing. Start with **Save draft** and **Publish** buttons. Editing, preview and publishing happen in the browser without a code deployment.
+Use the same owner-only **Admin → Blogs → Quick write** editor for new posts, saved drafts and published posts. Keep the article title, summary and cover separate from the body.
 
-An optional later shortcut can accept a local `.md` file in the editor and populate the draft. The owner still reviews and publishes it. A cover image is optional and needs a storage service before uploads can work.
+The vertical toolbar switches between **Details** (title, summary and cover), **Editor** (article body) and **Preview** (the current article). Show only one at a time on the same page. Start new posts in Details and open existing posts for editing in Editor. Preserve unsaved changes and the selected writing mode when switching. Show block insertion tools only while editing the body.
+
+Offer **Blocks**, **Split** and **Markdown** views. In the visual editor the owner can insert, edit, duplicate, remove and reorder headings, paragraphs, links, images, lists, quotes, code and dividers. Provide drag handles with touch and keyboard support. Images support uploads, replacement, alt text and HTTPS URLs. Links have separate label and destination fields.
+
+In Split view, show editable Markdown alongside the blocks. Update both directions immediately. Preserve existing Markdown, including formatting and unrecognized constructs, when opening a post or switching views. Allow paste or drag-and-drop of Markdown text. Preview, save draft and publish all use the same body.
+
+The owner can upload a cover or insert an image at the Markdown cursor. Accept JPEG, PNG and WebP up to 4 MB. Keep existing HTTPS image links working. Show the cover in the editor and both image types in preview. The owner can replace or remove a cover before saving.
+
+Validate owner access, post ID, file size and decoded image format on the server. Store images under unique names in a private Supabase Storage bucket. Save references with the draft or published article. Only serve images publicly while referenced by the published post. Failed uploads must retain existing content and explain how to retry.
 
 ## Admin blog management
 
-- **Admin → Blogs** — Show the owner’s drafts and published posts with their current status. Provide **New post**, edit and preview actions.
+See [UC-13.1](PersonalHQ-UC-13.1.md) for inserting individual social links and link groups from UC-14.
+
+- **Admin → Blogs** — Show each post’s status with Preview, Edit and either Publish or Unpublish. Publishing from the list uses the saved draft. Confirm visibility changes before applying them from the list.
+- **Unpublish** — After confirmation, return the published post to a private draft. In Quick write, save current edits with the draft. Keep the ID, content and uploaded images. Remove the public listing, article access and anonymous access to its hosted images. Cancelling leaves the current state intact.
+- **Republish** — Validate the draft and publish it again at the same URL with a new publication date. Only update the status shown after the server confirms the save.
 - **Quick write** — Create and publish posts within the admin area. After publishing, show the public ID link. The owner can return to edit the post.
 - **Access** — Only the signed-in owner can open admin blog pages or call their create, edit, draft-preview and publish operations. Check authorization on the server.
 
@@ -69,7 +81,11 @@ An optional later shortcut can accept a local `.md` file in the editor and popul
 - [ ] Sign in as the owner, open Admin → Blogs, select New post and publish. Verify a visitor cannot access the admin editor or its endpoints.
 - [ ] Publish a post and confirm it appears once on `/blogs` and opens through its ID URL after reload.
 - [ ] Save a draft and confirm it is unavailable in the public list and via a public ID URL.
+- [ ] Unpublish from the list and editor. Verify anonymous requests cannot access the post or uploaded images. Republish and confirm the same ID appears once.
 - [ ] Change a published post’s title and verify its ID link remains the same and displays the update.
 - [ ] Open an invalid or unknown ID and verify a clear not-found state. Open `/blogs` without an ID and verify the list.
 - [ ] Interrupt a publish and retry. Verify there is at most one post and the owner sees the final saved state.
 - [ ] Verify a visitor cannot create, edit, preview drafts or publish through direct requests.
+- [ ] Upload a cover and inline image, preview and reload a saved draft. Verify anonymous image requests fail until publication.
+- [ ] Replace the cover and verify the old version stays live until publishing changes. Reject oversized or invalid images without losing edits.
+- [ ] Reorder blocks, change a link and edit Markdown in Split view. Verify both panes, preview and the reopened draft agree.
