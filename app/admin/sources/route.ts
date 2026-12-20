@@ -1,4 +1,5 @@
 import {createCipheriv,createDecipheriv,createHmac,randomBytes,timingSafeEqual} from "node:crypto";
+import {managePosts} from "../../blogs/store";
 import {manageFeedback,request} from "../../feedback/store";
 import {validate,type Task} from "../tasks";
 import {mkdirSync} from "node:fs";
@@ -39,7 +40,7 @@ export async function POST(req:NextRequest){
   const cookie=req.cookies.get("phq")?.value||"";
   const expiry=cookie.split(".")[0];
   try{
-    const {action,password,id,config,proof,name,before,closed,task}=await req.json();
+    const {action,password,id,config,proof,name,before,closed,task,post}=await req.json();
     if(action==="login"||action==="logout"){
       const login=action==="login";
       if(login&&(typeof password!=="string"||!equal(password,token)))return reply({error:"Invalid owner token."},401);
@@ -48,6 +49,7 @@ export async function POST(req:NextRequest){
       return res;
     }
     if(!(Number(expiry)>Date.now()&&equal(cookie,session(expiry))))return reply({error:"Sign in to access REST sources."},401);
+    if(typeof action==="string"&&action.startsWith("blog-"))return reply(await managePosts(action,post));
     if(["feedback-list","feedback-state","feedback-responses"].includes(action))return reply(await manageFeedback(action,id,before,closed));
     if(action==="tasks-list")return reply(await request<Task[]>("admin_tasks?select=*&order=id"));
     if(["tasks-save","tasks-import","tasks-delete"].includes(action)){

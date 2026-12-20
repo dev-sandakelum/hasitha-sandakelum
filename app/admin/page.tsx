@@ -2,6 +2,8 @@
 
 import { useEffect,useState } from "react";
 import FeedbackManager from "./FeedbackManager";
+import BlogManager from "./BlogManager";
+import {BookOpen} from "lucide-react";
 import CvManager from "./CvManager";
 import { Sources, useSources } from "./sources/Sources";
 import { MessageSquare, Rss, Settings, House, ClipboardCheck, Plus, Search, Funnel, ArrowUpDown, FileText } from "lucide-react";
@@ -49,7 +51,7 @@ export default function AdminPage(){
       const responses=hash.match(/^feedback\/([\w-]+)\/responses$/);
       setResponseForm(responses?.[1]??"");
       if(responses){setView("Feedback");return}
-      setView(hash==="feedback"?"Feedback":hash==="cv"?"CV":hash==="settings"?"Settings":hash==="home"?"Home":hash.startsWith("source/")?hash:"All Tasks");
+      setView(hash==="blogs"?"Blogs":hash==="feedback"?"Feedback":hash==="cv"?"CV":hash==="settings"?"Settings":hash==="home"?"Home":hash.startsWith("source/")?hash:"All Tasks");
       search("");select("");setFilters(false);
     }
     queueMicrotask(()=>{refresh();route()});
@@ -76,7 +78,7 @@ export default function AdminPage(){
   }).sort((a,b)=>(reverse?-1:1)*((a.date||"z")+a.start).localeCompare((b.date||"z")+b.start));
   function navigate(v:string){
     setResponseForm("");
-    const hash=v==="Feedback"?"feedback":v==="CV"?"cv":v==="Settings"?"settings":v==="Home"?"home":v.startsWith("source/")?v:"tasks";
+    const hash=v==="Blogs"?"blogs":v==="Feedback"?"feedback":v==="CV"?"cv":v==="Settings"?"settings":v==="Home"?"home":v.startsWith("source/")?v:"tasks";
     if(location.hash!=="#"+hash)history.pushState(null,"","#"+hash);
     setView(v);search("");select("");setFilters(false);
   }
@@ -100,13 +102,14 @@ export default function AdminPage(){
     <aside>
       <strong><ClipboardCheck/>PersonalHQ</strong>
       <button aria-pressed={home} onClick={()=>navigate("Home")}><House/>Home <span>{pending.length}</span></button>
-      <button aria-pressed={!home&&!settings&&!sourceId&&view!=="Feedback"&&view!=="CV"} onClick={()=>navigate("All Tasks")}><ClipboardCheck/>To-do</button>
+      <button aria-pressed={!home&&!settings&&!sourceId&&view!=="Feedback"&&view!=="CV"&&view!=="Blogs"} onClick={()=>navigate("All Tasks")}><ClipboardCheck/>To-do</button>
       <button aria-pressed={view==="Feedback"} onClick={()=>navigate("Feedback")}><MessageSquare/>Feedback</button>
+      <button aria-pressed={view==="Blogs"} onClick={()=>navigate("Blogs")}><BookOpen/>Blogs</button>
       <button aria-pressed={view==="CV"} onClick={()=>navigate("CV")}><FileText/>CV</button>
       {sources.list?.filter(x=>x.enabled).map(x=><a key={x.id} href={"#source/"+x.id} aria-current={sourceId===x.id?"page":undefined}><Rss/>{x.name}</a>)}
       <button aria-pressed={settings} onClick={()=>navigate("Settings")}><Settings/>Settings</button>
     </aside>
-    <main>{view==="Feedback"?<FeedbackManager responseForm={responseForm}/>:view==="CV"?<CvManager/>:sourceId?<Sources key={sourceId} state={sources} sourceId={sourceId}/>:settings?<><header><h1>Settings</h1></header><Sources state={sources} settings/></>:<>
+    <main>{view==="Blogs"?<BlogManager/>:view==="Feedback"?<FeedbackManager responseForm={responseForm}/>:view==="CV"?<CvManager/>:sourceId?<Sources key={sourceId} state={sources} sourceId={sourceId}/>:settings?<><header><h1>Settings</h1></header><Sources state={sources} settings/></>:<>
       <header className={s.bar}><div><h1>{home?"Home":"To-Do List"}</h1><p>{home?pending.length+" pending tasks":"Manage, track, and prioritize your tasks and action items."}</p></div><button className={s.primary} onClick={()=>edit(null)}><Plus/>Add Task</button></header>
       {offline&&<p role="alert">Tasks unavailable. Sign in through Settings, then <button onClick={()=>location.reload()}>retry</button>.</p>}
       {!home&&<>

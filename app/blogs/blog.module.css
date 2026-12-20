@@ -1,0 +1,175 @@
+.page {
+  background: #fff;
+  color: #101729;
+  min-height: 100dvh;
+  font-family: var(--font-geist-sans), sans-serif;
+}
+.page main,
+.article,
+.manager {
+  max-width: 760px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.page main {
+  width: 90%;
+  padding-bottom: 96px;
+}
+.page header,
+.page nav,
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.page header {
+  padding: 28px 0;
+  margin-bottom: clamp(30px, 6vw, 80px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.page header a:last-child,
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font:
+    14px var(--font-geist-sans),
+    sans-serif;
+  padding: 7px 12px;
+  border-radius: 7px;
+}
+.page header a:last-child {
+  background: #101729;
+  color: white;
+}
+.back {
+  border: 1px solid #dde1e8;
+  margin-bottom: 24px;
+}
+.page h1,
+.manager .article h1 {
+  font-size: clamp(34px, 5vw, 48px);
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  font-weight: 500;
+  margin-bottom: 22px;
+}
+.byline,
+.entry time {
+  color: #566178;
+  font-size: 14px;
+}
+.byline {
+  margin-bottom: 30px;
+}
+.cover {
+  width: 100%;
+  border-radius: 10px;
+  margin-bottom: 32px;
+}
+.prose {
+  font-size: 17px;
+  line-height: 1.75;
+  color: #32394a;
+}
+.prose > * {
+  margin: 18px 0;
+}
+.article .prose :is(h1, h2, h3, h4, h5, h6),
+.entry h2 {
+  color: #101729;
+  line-height: 1.25;
+  font-size: clamp(23px, 3vw, 29px);
+  font-weight: 550;
+  letter-spacing: -0.03em;
+  margin: 36px 0 12px;
+}
+.article .prose h3 {
+  font-size: 21px;
+}
+.prose ul,
+.prose ol {
+  list-style: revert;
+  padding-left: 24px;
+}
+.prose pre,
+.article details {
+  padding: 16px;
+  background: #f5f7fc;
+  border-radius: 8px;
+  overflow: auto;
+}
+.article summary {
+  cursor: pointer;
+}
+.article details a {
+  display: block;
+  margin-top: 8px;
+}
+.prose blockquote {
+  padding-left: 16px;
+  border-left: 3px solid #7194e3;
+}
+.article a,
+.manager a,
+.page nav,
+.page a:hover {
+  color: #305cbd;
+  text-decoration: underline;
+}
+.entry {
+  display: block;
+  padding: 28px 0;
+  border-top: 1px solid #dee3ed;
+}
+.entry h2 {
+  margin: 8px 0;
+  display: flex;
+  justify-content: space-between;
+}
+.entry p {
+  color: #566178;
+}
+.manager .row {
+  justify-content: flex-start;
+  padding: 15px 0;
+  border-bottom: 1px solid #e2e4ed;
+  margin-bottom: 12px;
+}
+.row > :first-child {
+  margin-right: auto;
+}
+.row small {
+  text-transform: capitalize;
+  color: #5753ee;
+}
+.editor label,
+.editor :is(input, textarea) {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.editor label {
+  margin-bottom: 16px;
+  font-weight: 500;
+}
+.editor input,
+.editor textarea {
+  font-weight: 400;
+  font-size: 16px;
+}
+.editor textarea {
+  font:
+    15px/1.65 var(--font-geist-mono),
+    monospace;
+  resize: vertical;
+}
+.manager button:disabled {
+  opacity: 0.55;
+}
+.manager .article {
+  padding: 20px 0;
+}
