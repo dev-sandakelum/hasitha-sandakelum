@@ -7,7 +7,7 @@ export const origin = new URL(
 ).origin;
 export const homeTitle = owner + " | Full-stack Developer in Sri Lanka";
 export const homeDescription =
-  "Explore Hasitha Sandakelum’s software projects, community talks and articles on web development and cloud technology. Based in Sri Lanka.";
+  "Hasitha Sandakelum is a full-stack developer, ICT undergraduate at the University of Ruhuna, and Microsoft Student Ambassador building web tools for students.";
 export const person = {
   "@type": "Person",
   "@id": origin + "/#person",
