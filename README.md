@@ -20,6 +20,14 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Blog and speaker image storage
+
+Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET_NAME` in `.env.local` and in the deployment's server environment. Use an [R2 S3 API token](https://developers.cloudflare.com/r2/api/tokens/) scoped to the chosen bucket with Object Read & Write access. Keep public bucket access off so draft and unpublished images stay private.
+
+The server derives the S3 endpoint from the account ID. The browser uses the existing site URLs, so `R2_PUBLIC_URL` is unnecessary. R2 handles uploads and reads for blog covers, article images and speaker memories. Supabase holds the records, feedback images and CV. Older images remain readable from Supabase Storage.
+
+Hide keeps a speaker memory in Admin and blocks visitor access until you unhide it. The trash menu offers two actions. Remove from gallery deletes the entry and keeps the files in R2. Delete permanently also deletes the original and thumbnail from R2. If deletion fails, retry it from Admin.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

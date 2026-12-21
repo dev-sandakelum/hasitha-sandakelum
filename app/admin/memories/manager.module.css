@@ -1,0 +1,81 @@
+.manager { max-width: 1440px; }
+.manager header { flex-wrap: wrap; gap: 12px; }
+.manager a, .status, .summary, .actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.manager a {
+  color: var(--accent);
+  font-weight: 550;
+  width: fit-content;
+}
+.manager a:hover { text-decoration: underline; }
+.manager button:disabled { opacity: .55; cursor: default; }
+.manager .drop {
+  flex-direction: column;
+  width: 100%;
+  border: 1px dashed #b6b9da;
+  border-radius: 16px;
+  padding: clamp(24px, 4vw, 56px) 12px;
+  background: #f8f9fe;
+  gap: 4px;
+  font-weight: 400;
+}
+.drop > * { pointer-events: none; }
+.manager .drop svg {
+  color: var(--accent);
+  margin-bottom: 8px;
+  background: white;
+  border: 1px solid #e2e4f8;
+  border-radius: 14px;
+  width: 50px;
+  height: 50px;
+  padding: 11px;
+  box-shadow: 0 4px 10px #25238608;
+}
+.manager .drop:is(:hover, [data-dragging="true"]) { background: #f1f1ff; border-color: var(--accent); }
+.drop strong { color: var(--accent); font-weight: 600; }
+.drop small { color: var(--muted); font-size: 13px; }
+.manager > p { color: var(--muted); margin-block: 10px; }
+.manager > [role="alert"] { white-space: pre-line; overflow-wrap: anywhere; }
+.summary { margin-top: 30px; font-weight: 550; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 282px), 1fr));
+  gap: 20px;
+  margin-top: 16px;
+}
+.card { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.preview { position: relative; aspect-ratio: 1.5; background: #f5f6fa; }
+.preview img { object-fit: contain; }
+.body { display: grid; gap: 12px; padding: 14px 16px 16px; }
+.status { justify-content: space-between; min-height: 28px; font-size: 13px; }
+.status span { background: #f2f3f8; color: #505976; border-radius: 6px; padding: 3px 8px; }
+.status span[data-live="true"] { background: #e7f7ef; color: #127046; }
+.status button, .status button:disabled {
+  border: 0;
+  color: var(--accent);
+  padding: 4px;
+  opacity: 1;
+  gap: 5px;
+}
+.status button svg { width: 16px; height: 16px; }
+.body label { font-size: 13px; font-weight: 550; }
+.body textarea {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  padding: 9px 11px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 400;
+}
+.actions button { font-size: 13px; padding: 8px 10px; }
+.actions button:first-child { color: var(--muted); margin-right: auto; }
+.actions button:first-child:hover { background: #fff2f4; color: #b92748; }
+.removal { display: grid; gap: 5px; padding-top: 12px; border-top: 1px solid var(--line); }
+.removal small { color: var(--muted); text-align: center; }
+.removal button:last-of-type { color: #b92748; border-color: #f4ccd4; margin-top: 8px; }

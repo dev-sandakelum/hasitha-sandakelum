@@ -3,17 +3,24 @@
 import { useEffect,useState } from "react";
 import FeedbackManager from "./FeedbackManager";
 import LinkManager from "./LinkManager";
-import {Link2} from "lucide-react";
 import BlogManager from "./BlogManager";
-import {BookOpen} from "lucide-react";
+import MemoryManager from "./memories/MemoryManager";
 import CvManager from "./CvManager";
 import { Sources, useSources } from "./sources/Sources";
-import { MessageSquare, Rss, Settings, House, ClipboardCheck, Plus, Search, Funnel, ArrowUpDown, FileText } from "lucide-react";
+import { BookOpen, Images, Link2, MessageSquare, Rss, Settings, House, ClipboardCheck, Plus, Search, Funnel, ArrowUpDown, FileText } from "lucide-react";
 import { TaskForm, TaskRow } from "./components";
 import { categories, iso, pretty, type Task, type Category } from "./tasks";
 import s from "./admin.module.css";
 
 const key="personalhq.tasks.v1";
+const managers = [
+  { name: "Feedback", icon: MessageSquare, page: FeedbackManager },
+  { name: "Blogs", icon: BookOpen, page: BlogManager },
+  { name: "Memories", icon: Images, page: MemoryManager },
+  { name: "Links", icon: Link2, page: LinkManager },
+  { name: "CV", icon: FileText, page: CvManager },
+];
+const sections = ["Home", ...managers.map(item => item.name), "Settings"];
 const read=():Task[]=>JSON.parse(localStorage.getItem(key)??"[]");
 async function taskRequest(action:string,data:object={}){
   const response=await fetch("/admin/sources",{method:"POST",headers:{"Content-Type":"application/json","X-PersonalHQ":"1"},body:JSON.stringify({action,...data})});
@@ -57,7 +64,7 @@ export default function AdminPage(){
       const responses=hash.match(/^feedback\/([\w-]+)\/responses$/);
       setResponseForm(responses?.[1]??"");
       if(responses){setView("Feedback");return}
-      setView(hash==="links"?"Links":hash==="blogs"?"Blogs":hash==="feedback"?"Feedback":hash==="cv"?"CV":hash==="settings"?"Settings":hash==="home"?"Home":hash.startsWith("source/")?hash:"All Tasks");
+      setView(hash.startsWith("source/") ? hash : sections.find(name => name.toLowerCase() === hash) ?? "All Tasks");
       search("");select("");setFilters(false);
     }
     queueMicrotask(()=>{refresh();route()});
@@ -70,6 +77,7 @@ export default function AdminPage(){
   const sourceId=view.startsWith("source/")?view.slice(7):"";
   const settings=view==="Settings";
   const home=view==="Home";
+  const Manager = managers.find(item => item.name === view)?.page;
   const pending=tasks.filter(t=>t.status==="Pending");
   const rows=(home?pending:tasks).filter(t=>{
     if(home)return true;
@@ -85,7 +93,7 @@ export default function AdminPage(){
   function navigate(v:string){
     if(v!=="Feedback"&&!window.dispatchEvent(new Event("feedback-leave",{cancelable:true})))return;
     setResponseForm("");
-    const hash=v==="Links"?"links":v==="Blogs"?"blogs":v==="Feedback"?"feedback":v==="CV"?"cv":v==="Settings"?"settings":v==="Home"?"home":v.startsWith("source/")?v:"tasks";
+    const hash=sections.includes(v) ? v.toLowerCase() : v.startsWith("source/") ? v : "tasks";
     if(location.hash!=="#"+hash)history.pushState(null,"","#"+hash);
     setView(v);search("");select("");setFilters(false);
   }
@@ -109,15 +117,14 @@ export default function AdminPage(){
     <aside>
       <strong><ClipboardCheck/>PersonalHQ</strong>
       <button aria-pressed={home} onClick={()=>navigate("Home")}><House/>Home <span>{pending.length}</span></button>
-      <button aria-pressed={!home&&!settings&&!sourceId&&view!=="Feedback"&&view!=="CV"&&view!=="Links"&&view!=="Blogs"} onClick={()=>navigate("All Tasks")}><ClipboardCheck/>To-do</button>
-      <button aria-pressed={view==="Feedback"} onClick={()=>navigate("Feedback")}><MessageSquare/>Feedback</button>
-      <button aria-pressed={view==="Blogs"} onClick={()=>navigate("Blogs")}><BookOpen/>Blogs</button>
-      <button aria-pressed={view==="Links"} onClick={()=>navigate("Links")}><Link2/>Links</button>
-      <button aria-pressed={view==="CV"} onClick={()=>navigate("CV")}><FileText/>CV</button>
+      <button aria-pressed={!home&&!settings&&!sourceId&&!Manager} onClick={()=>navigate("All Tasks")}><ClipboardCheck/>To-do</button>
+      {managers.map(({ name, icon: Icon }) => (
+        <button key={name} aria-pressed={view === name} onClick={() => navigate(name)}><Icon/>{name}</button>
+      ))}
       {sources.list?.filter(x=>x.enabled).map(x=><a key={x.id} href={"#source/"+x.id} aria-current={sourceId===x.id?"page":undefined}><Rss/>{x.name}</a>)}
       <button aria-pressed={settings} onClick={()=>navigate("Settings")}><Settings/>Settings</button>
     </aside>
-    <main>{view==="Links"?<LinkManager/>:view==="Blogs"?<BlogManager/>:view==="Feedback"?<FeedbackManager responseForm={responseForm}/>:view==="CV"?<CvManager/>:sourceId?<Sources key={sourceId} state={sources} sourceId={sourceId}/>:settings?<><header><h1>Settings</h1></header><Sources state={sources} settings/></>:<>
+    <main>{Manager?<Manager responseForm={responseForm}/>:sourceId?<Sources key={sourceId} state={sources} sourceId={sourceId}/>:settings?<><header><h1>Settings</h1></header><Sources state={sources} settings/></>:<>
       <header className={s.bar}><div><h1>{home?"Home":"To-Do List"}</h1><p>{home?pending.length+" pending tasks":"Manage, track, and prioritize your tasks and action items."}</p></div><button className={s.primary} onClick={()=>edit(null)}><Plus/>Add Task</button></header>
       {offline&&<p role="alert">Tasks unavailable. Sign in through Settings, then <button onClick={()=>location.reload()}>retry</button>.</p>}
       {!home&&<>

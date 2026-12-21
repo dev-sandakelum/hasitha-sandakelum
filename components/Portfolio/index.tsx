@@ -87,7 +87,10 @@ function Title({
     </div>
   );
 }
-export default function Portfolio({ children }: { children: React.ReactNode }) {
+export default function Portfolio({ children, memories }: {
+  children: React.ReactNode;
+  memories: React.ReactNode;
+}) {
   const destinations = useSiteLinks();
   const hero = { ...destinations };
   for (const key of destinations.hiddenInHero ?? []) hero[key] = "";
@@ -508,6 +511,7 @@ export default function Portfolio({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </section>
+        {memories}
         {destinations.blogs && children}
         <section
           hidden={!destinations.linkedin && !destinations.email}

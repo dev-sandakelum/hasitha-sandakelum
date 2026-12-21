@@ -55,7 +55,7 @@ In Split view, show editable Markdown alongside the blocks. Update both directio
 
 The owner can upload a cover or insert an image at the Markdown cursor. Accept JPEG, PNG and WebP up to 4 MB. Keep existing HTTPS image links working. Show the cover in the editor and both image types in preview. The owner can replace or remove a cover before saving.
 
-Validate owner access, post ID, file size and decoded image format on the server. Store images under unique names in a private Supabase Storage bucket. Save references with the draft or published article. Only serve images publicly while referenced by the published post. Failed uploads must retain existing content and explain how to retry.
+Validate owner access, post ID, file size and decoded image format on the server. Upload new cover and inline images to the private Cloudflare R2 bucket under `blog-images/<post-id>/<image-id>.webp`. Save the existing site-relative image URLs with the article in Supabase. Only serve images publicly while referenced by the published post. Read older files from Supabase Storage when they are absent from R2. Failed uploads must retain existing content and explain how to retry.
 
 ## Admin blog management
 

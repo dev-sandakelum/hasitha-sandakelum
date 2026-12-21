@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getImage, putImage } from "@/lib/r2";
 import { decodeUpload, imageObject } from "../imageObject";
 import { authorized, ownerSession } from "../owner";
 import { published, validId } from "../../blogs/store";
@@ -19,8 +20,7 @@ export async function POST(req: NextRequest) {
     );
     if (!post) return fail("Save the draft before uploading.", 404);
     const name = crypto.randomUUID();
-    const result = await imageObject("blog-images", id + "/" + name, bytes);
-    if (!result.ok) throw Error();
+    await putImage("blog-images", id + "/" + name, bytes);
     return NextResponse.json({ src: imagePath(id, name) });
   } catch {
     return fail("Image upload failed. Please retry.", 502);
@@ -38,7 +38,10 @@ export async function GET(req: NextRequest) {
       if (!post || (post.cover !== src && !post.body.includes(src)))
         return fail("Not found", 404);
     }
-    const res = await imageObject("blog-images", key);
+    // Older posts keep their original URLs and Supabase objects.
+    const res =
+      (await getImage("blog-images", key)) ??
+      (await imageObject("blog-images", key));
     if (!res.ok) return fail("Not found", 404);
     return new Response(res.body, {
       headers: {

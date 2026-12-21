@@ -5,7 +5,7 @@ import { maxBytes } from "../blogs/images";
 const fail = (error: string, status = 400) =>
   NextResponse.json({ error }, { status });
 export function imageObject(
-  bucket: "blog-images" | "feedback-images",
+  bucket: "blog-images" | "feedback-images" | "speaker-memories",
   key: string,
   body?: Uint8Array<ArrayBuffer>,
 ) {
