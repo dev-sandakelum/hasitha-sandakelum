@@ -1,4 +1,5 @@
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
+import type { Metadata } from "next";
 import { io } from "next/cache";
 import { siteLinks } from "../site-links/store";
 import { defaults } from "../site-links/model";
@@ -6,23 +7,37 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import Article from "./Article";
 import BlogIndex from "./BlogIndex";
-import { published, validId } from "./store";
+import { pageSize, published, validId } from "./store";
+import { blogMetadata, BlogSchema } from "./seo";
 import s from "./blog.module.css";
 import d from "./index.module.css";
 
-export const metadata = {
-  title: "Blogs | Hasitha Sandakelum",
-  description: "Writing by Hasitha Sandakelum",
-};
 type Props = {
   searchParams: Promise<{ id?: string | string[]; page?: string | string[] }>;
 };
-async function BlogContent({ searchParams }: Props) {
+async function blogQuery(searchParams: Props["searchParams"]) {
   await io();
   const { id, page } = await searchParams;
   if (id !== undefined && !validId(id)) notFound();
-  const n =
-    typeof page === "string" && /^[1-9]\d{0,5}$/.test(page) ? Number(page) : 1;
+  if (!id && page !== undefined && (typeof page !== "string" || !/^[1-9]\d{0,5}$/.test(page))) notFound();
+  return { id: id?.toLowerCase(), n: id || !page ? 1 : Number(page) };
+}
+
+const loadPosts = cache(async (id: string | undefined, n: number) => {
+  const posts = await published(id, n).catch(() => null);
+  if ((id || n > 1) && posts?.length === 0) notFound();
+  return posts;
+});
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const { id, n } = await blogQuery(searchParams);
+  const posts = await loadPosts(id, n);
+  if (!posts) return { title: "Blog unavailable", robots: { index: false } };
+  return blogMetadata(posts, n, !!id);
+}
+
+async function BlogContent({ searchParams }: Props) {
+  const { id, n } = await blogQuery(searchParams);
   return (
     <Suspense fallback={<BlogSkeleton article={!!id} />}>
       <PublishedContent id={id} n={n} />
@@ -32,10 +47,9 @@ async function BlogContent({ searchParams }: Props) {
 
 async function PublishedContent({ id, n }: { id?: string; n: number }) {
   const [posts, links] = await Promise.all([
-    published(id, n).catch(() => null),
+    loadPosts(id, n),
     siteLinks().catch(() => defaults),
   ]);
-  if (id && posts?.length === 0) notFound();
   const contact = links.contact === "/#contact" && !links.linkedin && !links.email
     ? "" : links.contact;
   return (
@@ -48,13 +62,14 @@ async function PublishedContent({ id, n }: { id?: string; n: number }) {
         </a>}
       </header>
       <main>
+        {posts && <BlogSchema posts={posts} page={n} article={!!id} />}
         {!posts ? <p>Posts are temporarily unavailable. Please try again later.</p>
           : id ? <>
             {links.blogs && <a className={s.back} href={links.blogs}>
               <ArrowLeft size={15} /> All posts
             </a>}
             <Article post={posts[0]} publicPage />
-          </> : <BlogIndex posts={posts.slice(0,10)} page={n} hasNext={posts.length>10} />}
+          </> : <BlogIndex posts={posts.slice(0,pageSize)} page={n} hasNext={posts.length>pageSize} />}
       </main>
     </>
   );

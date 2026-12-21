@@ -12,6 +12,10 @@
     background: #010113;
   }
   html:has(.stage[data-continuous=true]) { overflow: hidden; }
+  @media (scripting: none) {
+    .stage { display: none; }
+    html:has(.stage[data-continuous=true]) { overflow: auto; }
+  }
   @supports (height: 1dvh) { .stage { --diameter: min(24.8dvh, 40vw); } }
 
   .flow {

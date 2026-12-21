@@ -20,6 +20,12 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Search indexing
+
+`SITE_URL` sets the canonical origin for the portfolio, blog, sharing metadata and sitemap. It defaults to `https://hasithasandakelum.tech`. Keep this value consistent across deployments. To verify ownership, set the optional `GOOGLE_SITE_VERIFICATION` and `BING_SITE_VERIFICATION` variables to the verification meta tag content values before building.
+
+The sitemap at `/sitemap.xml` lists the homepage, blog index pages and published articles. Submit its production URL in Google Search Console and Bing Webmaster Tools after deployment. Each post uses its saved title, summary and cover. When a summary is empty, the first paragraph provides the description. The existing `/blogs?id=...` links remain canonical.
+
 ## Blog and speaker image storage
 
 Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET_NAME` in `.env.local` and in the deployment's server environment. Use an [R2 S3 API token](https://developers.cloudflare.com/r2/api/tokens/) scoped to the chosen bucket with Object Read & Write access. Keep public bucket access off so draft and unpublished images stay private.

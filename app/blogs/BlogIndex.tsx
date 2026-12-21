@@ -90,7 +90,7 @@ export default function BlogIndex({
       {(page > 1 || hasNext) && (
         <nav aria-label="Blog pages" className={d.pages}>
           {page > 1 ? (
-            <a href={"/blogs?page=" + (page - 1)}>
+            <a href={page === 2 ? "/blogs" : "/blogs?page=" + (page - 1)}>
               <ArrowLeft size={18} />
               Newer
             </a>
