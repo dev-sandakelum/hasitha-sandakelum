@@ -1,7 +1,7 @@
 import s from "./heroIntro.module.css";
 
 type Point = [time: number, x: number, y: number];
-const colors = ["#65e7ff", "#c2a1ff", "#70f2bf", "#ffbf68"];
+const colors = ["#2053eb", "#7330db", "#037c73", "#b64a16"];
 const ease = "cubic-bezier(.22,.75,.21,1)";
 const move = (x: number, y: number) => `translate(${x}px,${y}px)`;
 

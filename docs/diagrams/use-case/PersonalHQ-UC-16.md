@@ -8,7 +8,7 @@
 
 ## Visual direction
 
-Use the multi-agent portfolio reference for the choreography. Keep Hasitha’s navy background, blue and violet waves, portrait and typography. Give each simulated agent a small colored pointer and a short label. Use cyan, violet, mint and amber for contrast. Let only a few agents lead each beat so the visitor can follow the work.
+Use the multi-agent portfolio reference for the choreography. Frame Hasitha’s portrait with translucent blue glass on a white background. Use blue, violet, teal and rust pointers for contrast. Label the agents leading each beat so visitors can follow the work.
 
 The agents move continuously between jobs. A pointer reaches a target before the target changes. Selection frames grow from the drag origin, text appears at the caret and the portrait follows its handle. Give supporting pointers short movements near the edges. Keep labels clear of the face, name and buttons.
 
@@ -27,7 +27,7 @@ Times start when the loader clears. The sequence lasts 4.8 seconds on desktop an
 | Time | Visible action |
 | --- | --- |
 | 0–0.6 s | Pointers fan out. One drags a selection frame across the hero while others mark the text and portrait positions. |
-| 0.4–1.5 s | A large PORTFOLIO wordmark briefly flickers behind the composition. The background waves settle into place. |
+| 0.4–1.5 s | A large PORTFOLIO wordmark briefly flickers as the pale blue background fades in. |
 | 1.1–2.5 s | Text agents reveal the greeting, name and roles. Another agent places the introduction beneath them. |
 | 1.7–3.4 s | An agent drags the portrait into its frame. A second agent resizes it from a corner until it aligns with the hero. |
 | 2.8–4.0 s | Agents place the configured buttons and social icons. The layer count advances as each group lands. |

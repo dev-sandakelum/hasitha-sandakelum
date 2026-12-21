@@ -5,9 +5,10 @@ import HeroIntro from "./HeroIntro";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
-  FileText,
+  Download,
   MapPin,
-  ArrowRight,
+  ArrowUpRight,
+  ArrowDown,
   Mail,
   Clock,
   Code2,
@@ -183,7 +184,7 @@ export default function Portfolio({ children }: { children: React.ReactNode }) {
           <div className={s.headerActions}>
             {destinations.cv ? (
               <a className={s.cv} href={destinations.cv} download>
-                <FileText size={16} /> Download CV
+                Download CV <Download size={16} />
               </a>
             ) : null}
             <button
@@ -199,10 +200,11 @@ export default function Portfolio({ children }: { children: React.ReactNode }) {
       </header>
       <main>
         <section id="home" className={s.hero}>
+          <div data-layer="waves" className={s.waves} aria-hidden="true" />
           <div className={s.wrap}>
             <div className={s.intro}>
               <span className={s.location} data-layer="location">
-                <MapPin size={18} />
+                <MapPin size={16} />
                 Based in Sri Lanka
               </span>
               <h1>
@@ -214,16 +216,14 @@ export default function Portfolio({ children }: { children: React.ReactNode }) {
                 Full-stack Developer <b /> Content Creator
               </p>
               <p data-layer="copy">
-                I’m a passionate developer, always exploring new technologies to
-                build innovative solutions and share knowledge with the
-                community.
+                I build tools for students and share what I learn about
+                web development and cloud technology.
               </p>
               <div className={s.actions} data-layer="actions">
                 {hero.viewProjects ? (
                   <a className={s.primary} href={hero.viewProjects}>
-                    <Code2 size={20} />
                     View Projects
-                    <ArrowRight size={17} />
+                    <ArrowUpRight size={18} />
                   </a>
                 ) : null}
                 {hero.linkedin ? (
@@ -233,7 +233,7 @@ export default function Portfolio({ children }: { children: React.ReactNode }) {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    <b className={s.in}>in</b>LinkedIn
+                    <LinkLogo name="linkedin" /> LinkedIn
                   </a>
                 ) : null}
               </div>
@@ -321,35 +321,20 @@ export default function Portfolio({ children }: { children: React.ReactNode }) {
             </div>
             <div className={s.portrait} data-layer="portrait">
               <Image
-                src={base + "hasitha.webp"}
-                width={1024}
-                height={1536}
-                priority
+                src={base + "hasitha-glass.webp"}
+                width={1254}
+                height={1254}
+                unoptimized
+                preload
                 alt="Hasitha wearing a white blazer"
               />
             </div>
+            {destinations.about && (
+              <a href={destinations.about} className={s.explore}>
+                <ArrowDown size={16} /> Scroll to explore
+              </a>
+            )}
           </div>
-          <svg
-            data-layer="waves"
-            className={s.waves}
-            viewBox="0 0 1000 400"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <defs>
-              <linearGradient id="spectrum">
-                <stop stopColor="#f94285" />
-                <stop offset=".48" stopColor="#6034c4" />
-                <stop offset="1" stopColor="#146aff" />
-              </linearGradient>
-            </defs>
-            {Array.from({ length: 32 }, (_, i) => (
-              <path
-                key={i}
-                d={`M-20 ${300 + i * 2} C180 ${500 - i * 5} 345 ${368 + i * 2} 600 ${352 + i} S945 ${365 + i} 1040 ${150 + i * 5} M-20 ${443 - i * 3} C350 ${460 - i * 3} 530 ${260 + i * 3} 810 ${350 - i * 0.5} Q980 420 1050 ${260 + i}`}
-              />
-            ))}
-          </svg>
         </section>
         <section id="about" className={s.about}>
           <div className={s.wrap}>

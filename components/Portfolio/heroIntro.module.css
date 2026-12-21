@@ -26,10 +26,10 @@
   padding-right: 0.07em;
   background: linear-gradient(
     105deg,
-    #55dfff,
-    #4986ff 42%,
-    #bd8cff 82%,
-    #ffb7e2
+    #08122e,
+    #134adb 42%,
+    #5f2edb 82%,
+    #9579ef
   );
   background-clip: text;
   color: transparent;
@@ -44,7 +44,7 @@
 }
 .pointer {
   z-index: 1;
-  filter: drop-shadow(0 2px 4px #02082290);
+  filter: drop-shadow(0 2px 3px #02082229);
 }
 .pointer::before {
   content: "";
@@ -62,12 +62,12 @@
   padding: 3px 8px;
   border-radius: 2px 7px 7px;
   font:
-    650 11px/1.35 Portfolio,
+    550 11px/1.35 var(--font-geist-sans),
     sans-serif;
 }
 .pointer span::after {
   content: attr(data-name);
-  color: #041126;
+  color: white;
 }
 .pointer span:is([data-name="Layout"], [data-name="Photo"]) {
   left: auto;
@@ -84,7 +84,7 @@
   position: absolute;
   width: 7px;
   height: 7px;
-  background: #07162f;
+  background: white;
   border: 1px solid;
 }
 .frame::before {
@@ -115,17 +115,17 @@
   bottom: max(16px, env(safe-area-inset-bottom));
   padding: 5px 6px 5px 16px;
   border-radius: 24px;
-  background: #08142eef;
-  border: 1px solid #9dc7ff50;
-  box-shadow: 0 6px 25px #0005;
+  background: #ffffffef;
+  border: 1px solid var(--line);
+  box-shadow: 0 6px 25px #08165620;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .bar div svg {
-  color: #6adfff;
+  color: var(--accent);
 }
 .bar div svg:last-of-type {
-  color: #bda4ff;
+  color: #6b37c5;
   margin-left: 8px;
 }
 .bar button {
@@ -133,11 +133,12 @@
   margin-left: 8px;
   padding: 8px 12px;
   border-radius: 20px;
-  background: #ffffff15;
+  background: var(--ink);
+  color: white;
 }
 .bar button:hover,
 .bar button:focus-visible {
-  background: #ffffff30;
+  background: var(--accent);
 }
 @media (max-width: 420px) {
   .bar {
