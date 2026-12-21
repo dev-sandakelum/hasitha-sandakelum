@@ -1,8 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
-import { Check, Clock3, Send, Star, LoaderCircle } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+import {
+  Check,
+  Clock3,
+  Send,
+  Star,
+  LoaderCircle,
+  Maximize2,
+  X,
+} from "lucide-react";
 import s from "./feedback.module.css";
 
 type LayoutProps = {
@@ -174,7 +182,7 @@ export function Rating({
 
 type ChoicesProps = {
   name: string;
-  options: { id: string; label: string }[];
+  options: { id: string; label: string; image?: string }[];
   multiple?: boolean;
   required?: boolean;
   preview?: (index: number) => ReactNode;
@@ -190,6 +198,8 @@ export function Choices({
   onSelect,
 }: ChoicesProps) {
   const [selected, setSelected] = useState<string[]>([]);
+  const viewer = useRef<HTMLDialogElement>(null);
+  const [expanded, setExpanded] = useState<number | null>(null);
 
   function select(option: string) {
     const next = selected.includes(option)
@@ -208,38 +218,86 @@ export function Choices({
         className={preview ? s.gallery : s.choices}
         data-short={options.every((option) => option.label.length <= 12)}
       >
-        {options.map(({ id, label }, index) => (
-          <label key={id}>
-            {multiple ? (
-              <input
-                type="checkbox"
-                name={name}
-                value={id}
-                required={required && !selected.length}
-                checked={selected.includes(id)}
-                onChange={() => select(id)}
-              />
-            ) : (
-              <input
-                type="radio"
-                name={name}
-                value={id}
-                required={required}
-                checked={selected.includes(id)}
-                onClick={() => {
-                  if (selected.includes(id)) select(id);
-                }}
-                onChange={() => select(id)}
-              />
-            )}
-            <span aria-hidden>
-              <Check size={13} strokeWidth={3} />
-            </span>
-            {preview?.(index)}
-            {label}
-          </label>
-        ))}
+        {options.map(({ id, label, image }, index) => {
+          const choice = (
+            <label key={id}>
+              {multiple ? (
+                <input
+                  type="checkbox"
+                  name={name}
+                  value={id}
+                  required={required && !selected.length}
+                  checked={selected.includes(id)}
+                  onChange={() => select(id)}
+                />
+              ) : (
+                <input
+                  type="radio"
+                  name={name}
+                  value={id}
+                  required={required}
+                  checked={selected.includes(id)}
+                  onClick={() => {
+                    if (selected.includes(id)) select(id);
+                  }}
+                  onChange={() => select(id)}
+                />
+              )}
+              <span aria-hidden>
+                <Check size={13} strokeWidth={3} />
+              </span>
+              {preview?.(index)}
+              {label}
+            </label>
+          );
+          if (!preview) return choice;
+          return (
+            <div className={s.picture} key={id}>
+              {choice}
+              {image && (
+                <button
+                  type="button"
+                  className={s.expand}
+                  aria-label={`View full image for ${label}`}
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setExpanded(index);
+                    viewer.current?.showModal();
+                  }}
+                >
+                  <Maximize2 size={17} />
+                </button>
+              )}
+            </div>
+          );
+        })}
       </div>
+      {preview && (
+        <dialog
+          ref={viewer}
+          className={s.viewer}
+          aria-label="Full image preview"
+          onClose={() => setExpanded(null)}
+          onClick={(event) => {
+            if (event.target === event.currentTarget)
+              event.currentTarget.close();
+          }}
+        >
+          <button
+            type="button"
+            aria-label="Close preview"
+            onClick={() => viewer.current?.close()}
+          >
+            <X size={22} />
+          </button>
+          {expanded !== null && (
+            <figure>
+              {preview(expanded)}
+              <figcaption>{options[expanded].label}</figcaption>
+            </figure>
+          )}
+        </dialog>
+      )}
     </>
   );
 }

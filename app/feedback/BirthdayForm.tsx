@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { builtIn, imageUrl, type Option } from "./model";
 
 export function OptionImage({ id, option }: { id: string; option: Option }) {
@@ -21,7 +22,7 @@ function Preview({ q, i }: { q: number; i: number }) {
     ["#fff", "#eeeef1", "#202630"],
   ][theme];
 
-  const id = "art" + q + "-" + i;
+  const id = useId();
   const w = 80;
   const wide = q === 10 && i > 0;
   return (
