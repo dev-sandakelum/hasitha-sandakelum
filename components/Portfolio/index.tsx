@@ -1,5 +1,7 @@
 "use client";
 import LinkLogo from "../LinkLogo";
+import { PageLoader } from "../FlowLoader";
+import HeroIntro from "./HeroIntro";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
@@ -150,6 +152,9 @@ export default function Portfolio() {
   }, [hasContact]);
   return (
     <div className={s.site}>
+      <PageLoader>
+        <HeroIntro />
+      </PageLoader>
       <header data-solid={menu || active !== "Home"} className={s.header}>
         <div className={s.wrap}>
           {destinations.home ? (
@@ -196,24 +201,24 @@ export default function Portfolio() {
         <section id="home" className={s.hero}>
           <div className={s.wrap}>
             <div className={s.intro}>
-              <span className={s.location}>
+              <span className={s.location} data-layer="location">
                 <MapPin size={18} />
                 Based in Sri Lanka
               </span>
               <h1>
-                Hi, I’m Hasitha
+                <span data-layer="first">Hi, I’m Hasitha</span>
                 <br />
-                <em>Sandakelum.</em>
+                <em data-layer="last">Sandakelum.</em>
               </h1>
-              <p className={s.role}>
+              <p className={s.role} data-layer="role">
                 Full-stack Developer <b /> Content Creator
               </p>
-              <p>
+              <p data-layer="copy">
                 I’m a passionate developer, always exploring new technologies to
                 build innovative solutions and share knowledge with the
                 community.
               </p>
-              <div className={s.actions}>
+              <div className={s.actions} data-layer="actions">
                 {hero.viewProjects ? (
                   <a className={s.primary} href={hero.viewProjects}>
                     <Code2 size={20} />
@@ -232,7 +237,7 @@ export default function Portfolio() {
                   </a>
                 ) : null}
               </div>
-              <div className={s.shortcuts}>
+              <div className={s.shortcuts} data-layer="shortcuts">
                 {hero.github ? (
                   <a
                     href={hero.github}
@@ -314,7 +319,7 @@ export default function Portfolio() {
                 ) : null}
               </div>
             </div>
-            <div className={s.portrait}>
+            <div className={s.portrait} data-layer="portrait">
               <Image
                 src={base + "hasitha.webp"}
                 width={1024}
@@ -325,6 +330,7 @@ export default function Portfolio() {
             </div>
           </div>
           <svg
+            data-layer="waves"
             className={s.waves}
             viewBox="0 0 1000 400"
             preserveAspectRatio="none"

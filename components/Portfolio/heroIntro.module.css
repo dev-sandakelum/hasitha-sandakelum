@@ -1,0 +1,151 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  overflow: hidden;
+}
+.grid {
+  position: absolute;
+  inset: 75px 0 0;
+  background-image:
+    linear-gradient(#8cbaff20 1px, transparent 1px),
+    linear-gradient(90deg, #8cbaff20 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse, black 15%, transparent 85%);
+}
+.word {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  translate: -50% -50%;
+  font-size: 15.5vw;
+  font-weight: 900;
+  letter-spacing: -0.078em;
+  line-height: 1;
+  padding-right: 0.07em;
+  background: linear-gradient(
+    105deg,
+    #55dfff,
+    #4986ff 42%,
+    #bd8cff 82%,
+    #ffb7e2
+  );
+  background-clip: text;
+  color: transparent;
+}
+.pointer,
+.frame,
+.caret {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.pointer {
+  z-index: 1;
+  filter: drop-shadow(0 2px 4px #02082290);
+}
+.pointer::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 19px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 58%, 47% 62%, 19% 100%);
+}
+.pointer span {
+  position: absolute;
+  left: 13px;
+  top: 15px;
+  background: currentColor;
+  padding: 3px 8px;
+  border-radius: 2px 7px 7px;
+  font:
+    650 11px/1.35 Portfolio,
+    sans-serif;
+}
+.pointer span::after {
+  content: attr(data-name);
+  color: #041126;
+}
+.pointer span:is([data-name="Layout"], [data-name="Photo"]) {
+  left: auto;
+  right: 4px;
+  border-radius: 7px 2px 7px 7px;
+}
+.frame {
+  border: 1px solid currentColor;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+}
+.frame::before,
+.frame::after {
+  content: "";
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  background: #07162f;
+  border: 1px solid;
+}
+.frame::before {
+  top: -4px;
+  left: -4px;
+}
+.frame::after {
+  bottom: -4px;
+  right: -4px;
+}
+.caret {
+  width: 3px;
+  background: currentColor;
+  visibility: hidden;
+}
+.bar,
+.bar div,
+.bar button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.bar {
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  padding: 5px 6px 5px 16px;
+  border-radius: 24px;
+  background: #08142eef;
+  border: 1px solid #9dc7ff50;
+  box-shadow: 0 6px 25px #0005;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.bar div svg {
+  color: #6adfff;
+}
+.bar div svg:last-of-type {
+  color: #bda4ff;
+  margin-left: 8px;
+}
+.bar button {
+  pointer-events: auto;
+  margin-left: 8px;
+  padding: 8px 12px;
+  border-radius: 20px;
+  background: #ffffff15;
+}
+.bar button:hover,
+.bar button:focus-visible {
+  background: #ffffff30;
+}
+@media (max-width: 420px) {
+  .bar {
+    padding-left: 10px;
+    font-size: 11px;
+  }
+  .bar button {
+    margin-left: 0;
+    padding: 8px;
+  }
+}

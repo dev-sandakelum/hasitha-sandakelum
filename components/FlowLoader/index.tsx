@@ -4,7 +4,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { mountFlow } from "./engine";
 import styles from "./flow.module.css";
 
-export function PageLoader({ pending = false }: { pending?: boolean }) {
+export function PageLoader({ pending = false, children }: {
+  pending?: boolean;
+  children?: React.ReactNode;
+}) {
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     let active = true;
@@ -24,7 +27,7 @@ export function PageLoader({ pending = false }: { pending?: boolean }) {
       window.removeEventListener("load", ready);
     };
   }, []);
-  return pending || !loaded ? <FlowLoader /> : null;
+  return pending || !loaded ? <FlowLoader /> : children ?? null;
 }
 
 export default function FlowLoader({

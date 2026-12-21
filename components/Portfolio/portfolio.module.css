@@ -201,6 +201,13 @@ html:has(.site) {
   letter-spacing: -0.05em;
   margin: 16px 0 18px -0.052em;
 }
+.intro h1 > * {
+  display: inline-block;
+}
+@media (scripting: none) {
+  .site > [role="status"] { display: none; }
+  html:has(.site) { overflow: auto; }
+}
 .site em {
   font-style: normal;
   background: linear-gradient(
