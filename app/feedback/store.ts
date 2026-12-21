@@ -1,5 +1,6 @@
 import "server-only";
 import { original } from "./defaults";
+import { summarize, type AnalyticsRow } from "./analytics";
 import {
   type Definition,
   type Draft,
@@ -204,6 +205,24 @@ export async function manageFeedback(
     );
     if (row?.archived !== archived) throw new InputError("Response unavailable. Refresh and retry.");
     return { archived };
+  }
+  if (action === "feedback-analytics") {
+    const [form] = await request<Pick<Row, "live">[]>(
+      "feedback_forms?select=live&id=eq." + id,
+    );
+    if (!form) throw new InputError("Form unavailable.");
+    const rows: AnalyticsRow[] = [];
+    let cursor = Number.MAX_SAFE_INTEGER;
+    while (true) {
+      const batch: AnalyticsRow[] = await request(
+        "feedback_responses?select=id,rating,received_at,answers,message&form_id=eq." +
+        id + "&archived=eq.false&order=id.desc&limit=250&id=lt." + cursor,
+      );
+      rows.push(...batch);
+      if (batch.length < 250) break;
+      cursor = batch[batch.length - 1].id;
+    }
+    return summarize(id, form.live ?? original(id), rows);
   }
   if (action === "feedback-responses") {
     const cursor = before ?? Number.MAX_SAFE_INTEGER;

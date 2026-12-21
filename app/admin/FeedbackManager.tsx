@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useState} from "react";
+import {useCallback,useEffect,useState} from "react";
 import {birthdayId,questions} from "../feedback/birthday";
 import {forms as publicForms} from "../feedback/forms";
 import {Archive, ArchiveRestore, ArrowLeft, RefreshCw, Star} from "lucide-react";
@@ -8,6 +8,8 @@ import s from "./admin.module.css";
 import editor from "./feedbackEditor.module.css";
 import FeedbackEditor,{type View} from "./FeedbackEditor";
 import type {Answer,Saved} from "../feedback/model";
+import type {summarize} from "../feedback/analytics";
+import styles from "./analytics.module.css";
 
 type FormInfo={id:string;title:string;closed:boolean;count:number;archivedCount:number;published:boolean;changed:boolean};
 type Submission={id:number;rating:number|null;message:string;received_at:string;answers?:Answer[];form_version:number|null};
@@ -48,7 +50,69 @@ function Answers({id,row}:{id:string;row:Submission}){
   )}</dl>;
 }
 
-function Responses({form,refresh,revision}:{form:FormInfo;refresh:()=>void;revision:number}){
+function Analytics({id,onCount}:{id:string;onCount:(count:number)=>void}){
+  const [data,setData]=useState<ReturnType<typeof summarize>>();
+  const [error,report]=useState("");
+  useEffect(()=>{
+    const controller=new AbortController();
+    let timer:number;
+    let pending=false;
+    async function update(){
+      if(pending || document.hidden)return;
+      window.clearTimeout(timer);
+      pending=true;
+      try{
+        const result=await request("feedback-analytics",{id},controller.signal);
+        if(controller.signal.aborted)return;
+        setData(result);
+        onCount(result.count);
+        report("");
+      }catch(e){
+        if(!controller.signal.aborted)report(e instanceof Error?e.message:"Refresh failed.");
+      }finally{
+        pending=false;
+        if(!controller.signal.aborted)timer=window.setTimeout(update,10000);
+      }
+    }
+    update();
+    document.addEventListener("visibilitychange",update);
+    return ()=>{
+      controller.abort();
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange",update);
+    };
+  },[id,onCount]);
+  return <section className={styles.analytics} aria-label="Inbox analytics">
+    {error&&<p role="alert">{error} Retrying automatically.</p>}
+    {!data&&!error&&<p role="status">Calculating results…</p>}
+    {data&&<>
+      <div className={styles.summary}>
+        <div>Inbox responses<strong>{data.count}</strong></div>
+        <div>Last 24 hours<strong>{data.recent}</strong></div>
+        <div>Updated {new Date(data.updated).toLocaleTimeString()}<br/>Refreshes every 10 seconds</div>
+      </div>
+      {!data.count?<p>Results will appear when someone submits feedback.</p>:
+        <div className={styles.grid}>{data.questions.map(q=>
+          <article key={q.id}>
+            <h3>{q.title}</h3>
+            <p>{q.answered} of {data.count} answered{q.type==="Multiple choice"?" · Multiple selections allowed":""}</p>
+            {q.average!==null&&<strong>{q.average.toFixed(2)} / 5 average</strong>}
+            {q.answered>0&&q.bars.map(({label,count})=>{
+              const percent=Math.round(100*count/q.answered);
+              return <div key={label} className={styles.result}>
+                <span>{label}{q.average!==null?" / 5":""}</span>
+                <b>{count} · {percent}%</b>
+                <div><i style={{width:percent+"%"}}/></div>
+              </div>;
+            })}
+          </article>
+        )}</div>}
+    </>}
+  </section>;
+}
+
+function Responses({form,refresh,revision,onCount}:{form:FormInfo;refresh:()=>void;revision:number;onCount:(count:number)=>void}){
+  const [analytics,showAnalytics]=useState(false);
   const [archived,showArchive]=useState(false);
   const [moving,setMoving]=useState(false);
   const [message,setMessage]=useState("");
@@ -65,11 +129,13 @@ function Responses({form,refresh,revision}:{form:FormInfo;refresh:()=>void;revis
   }
   return <>
     <div className={s.archiveTabs} role="group" aria-label="Response status">
-      <button disabled={moving} aria-pressed={!archived} onClick={()=>showArchive(false)}>Inbox ({form.count})</button>
-      <button disabled={moving} aria-pressed={archived} onClick={()=>showArchive(true)}><Archive/> Archived ({form.archivedCount})</button>
+      <button disabled={moving} aria-pressed={!analytics&&!archived} onClick={()=>{showAnalytics(false);showArchive(false)}}>Inbox ({form.count})</button>
+      <button disabled={moving} aria-pressed={analytics} onClick={()=>showAnalytics(true)}>Analytics</button>
+      <button disabled={moving} aria-pressed={!analytics&&archived} onClick={()=>{showAnalytics(false);showArchive(true)}}><Archive/> Archived ({form.archivedCount})</button>
       <span role="status">{message}</span>
     </div>
-    <ResponseList key={archived+":"+revision} id={form.id} archived={archived} move={move} moving={moving}/>
+    {analytics?<Analytics key={revision} id={form.id} onCount={onCount}/>:
+    <ResponseList key={archived+":"+revision} id={form.id} archived={archived} move={move} moving={moving}/>}
   </>;
 }
 
@@ -143,6 +209,9 @@ export default function FeedbackManager({responseForm}:{responseForm:string}){
     }catch(e){report((e as Error).message)}
     finally{wait(false)}
   }
+  const onCount=useCallback((count:number)=>{
+    setForms(items=>items.map(item=>item.id===responseForm?{...item,count}:item));
+  },[responseForm]);
   if(editing)return <FeedbackEditor initial={editing.form} start={editing.start}
     close={()=>{edit(null);reload(v=>v+1)}}
     save={(action,form)=>request(action,{form,id:form.id})}/>;
@@ -154,7 +223,7 @@ export default function FeedbackManager({responseForm}:{responseForm:string}){
       <button onClick={()=>{report("");reload(revision+1)}}><RefreshCw/> Refresh</button>
     </header>
     {error?<p role="alert">{error} <a href="#settings">Settings</a></p>:form?
-      <Responses key={form.id} form={form} refresh={()=>reload(v=>v+1)} revision={revision}/>:<p>{forms.length?"Form not found.":"Loading responses…"}</p>}
+      <Responses key={form.id} form={form} onCount={onCount} refresh={()=>reload(v=>v+1)} revision={revision}/>:<p>{forms.length?"Form not found.":"Loading responses…"}</p>}
   </section>;
   return <section className={s.sources}><header className={s.bar}><h1>Feedback forms</h1>
     <button disabled={busy} onClick={()=>{report("");reload(revision+1)}}>Refresh</button>
