@@ -17,6 +17,12 @@ export const validId = (id: unknown): id is string =>
   typeof id === "string" &&
   /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id);
 const table = "blog_posts?";
+export function latestPreviews() {
+  return request<Pick<Post, "id" | "title" | "cover">[]>(
+    table + "status=eq.published&select=id,title,cover&order=published_at.desc,id.desc&limit=6",
+  );
+}
+
 export function published(id: string | undefined, page: number) {
   if (id !== undefined && !validId(id)) return Promise.resolve([]);
   const filter = id
