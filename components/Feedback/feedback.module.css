@@ -154,12 +154,15 @@
   max-width: none;
   max-height: none;
   overscroll-behavior: contain;
+  touch-action: pinch-zoom;
+  user-select: none;
 }
 .viewer[open] { display: grid; place-items: center; }
 .viewer::backdrop { background: rgb(4 7 21 / 94%); }
 .viewer button { top: 12px; right: 12px; width: 42px; height: 42px; }
 .viewer figure { margin: auto; text-align: center; padding: 64px 0; }
-.viewer figure > :is(img,svg) { width: 94vw; height: 72dvh; object-fit: contain; }
+.viewer figure > img { display: block; margin: auto; width: auto; height: auto; max-width: 94vw; max-height: 72dvh; object-fit: contain; }
+.viewer figure > svg { display: block; margin: auto; width: min(94vw, 72dvh); height: min(94vw, 72dvh); }
 .viewer figcaption { margin-top: 12px; max-width: 94vw; }
 :global(body):has(.viewer[open]) { overflow: hidden; }
 .choices label span, .gallery label span {

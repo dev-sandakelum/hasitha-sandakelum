@@ -200,6 +200,7 @@ export function Choices({
   const [selected, setSelected] = useState<string[]>([]);
   const viewer = useRef<HTMLDialogElement>(null);
   const [expanded, setExpanded] = useState<number | null>(null);
+  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
 
   function select(option: string) {
     const next = selected.includes(option)
@@ -277,9 +278,42 @@ export function Choices({
           ref={viewer}
           className={s.viewer}
           aria-label="Full image preview"
-          onClose={() => setExpanded(null)}
+          onClose={() => {
+            drag.current = null;
+            setExpanded(null);
+          }}
+          onPointerDown={(event) => {
+            if (
+              !event.isPrimary ||
+              event.button !== 0 ||
+              (event.target as Element).closest("button")
+            )
+              return;
+            drag.current = {
+              id: event.pointerId,
+              x: event.clientX,
+              y: event.clientY,
+            };
+            (event.target as Element).setPointerCapture(event.pointerId);
+          }}
+          onPointerUp={(event) => {
+            const start = drag.current;
+            drag.current = null;
+            if (
+              start?.id === event.pointerId &&
+              Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 60
+            ) {
+              event.currentTarget.close();
+            }
+          }}
+          onPointerCancel={() => {
+            drag.current = null;
+          }}
+          onDragStart={(event) => event.preventDefault()}
           onClick={(event) => {
-            if (event.target === event.currentTarget)
+            if (
+              !(event.target as Element).closest("img, svg, figcaption, button")
+            )
               event.currentTarget.close();
           }}
         >

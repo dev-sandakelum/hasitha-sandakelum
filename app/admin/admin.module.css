@@ -175,3 +175,7 @@
 .archiveTabs button[aria-pressed=true]{color:#4741ce;background:#eeefff;border-color:#ceccff}
 .archiveTabs span{color:var(--muted);font-size:13px}
 .responseDetail .bar{flex-wrap:wrap;margin-bottom:6px}
+.shell .login{display:grid;place-items:center;background:#f7f8fc}
+.loginCard{width:min(100%,420px);padding:32px;border:1px solid var(--line);border-radius:20px;background:white;box-shadow:0 16px 48px #12193008}
+.loginCard>svg{width:32px;height:32px;color:var(--accent);margin-bottom:16px}
+.loginCard>p{color:var(--muted);margin:8px 0 24px}

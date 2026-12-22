@@ -29,6 +29,22 @@ async function taskRequest(action:string,data:object={}){
 }
 export default function AdminPage(){
   const sources=useSources();
+  if (!sources.list) {
+    return <div className={s.shell}>
+      <main className={s.login}>
+        <div className={s.loginCard}>
+          <ClipboardCheck aria-hidden="true"/>
+          <h1>PersonalHQ</h1>
+          <p>Sign in to access your admin workspace.</p>
+          <Sources state={sources} settings/>
+        </div>
+      </main>
+    </div>;
+  }
+  return <AdminWorkspace sources={sources}/>;
+}
+
+function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
   const signedOut=sources.list===null;
   const [tasks,setTasks]=useState<Task[]>([]);
   const [today,setToday]=useState("");
