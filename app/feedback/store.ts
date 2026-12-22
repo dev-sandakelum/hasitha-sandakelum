@@ -206,6 +206,21 @@ export async function manageFeedback(
     if (row?.archived !== archived) throw new InputError("Response unavailable. Refresh and retry.");
     return { archived };
   }
+  if (action === "feedback-delete") {
+    if (
+      typeof responseId !== "number" ||
+      !Number.isSafeInteger(responseId) ||
+      responseId <= 0
+    )
+      throw new InputError("Invalid response.");
+    const deleted = await request<{ id: number }[]>(
+      "feedback_responses?select=id&form_id=eq." + id + "&id=eq." + responseId,
+      "DELETE",
+    );
+    if (!deleted.length)
+      throw new InputError("Response unavailable. Refresh and retry.");
+    return { deleted: responseId };
+  }
   if (action === "feedback-analytics") {
     const [form] = await request<Pick<Row, "live">[]>(
       "feedback_forms?select=live&id=eq." + id,

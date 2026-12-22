@@ -174,8 +174,15 @@
 .archiveTabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:18px}
 .archiveTabs button[aria-pressed=true]{color:#4741ce;background:#eeefff;border-color:#ceccff}
 .archiveTabs span{color:var(--muted);font-size:13px}
+.responseDetail .danger{color:#b42318;border-color:#f3b7b2}
+.responseDetail .danger:hover{background:#fff1f0}
 .responseDetail .bar{flex-wrap:wrap;margin-bottom:6px}
 .shell .login{display:grid;place-items:center;background:#f7f8fc}
 .loginCard{width:min(100%,420px);padding:32px;border:1px solid var(--line);border-radius:20px;background:white;box-shadow:0 16px 48px #12193008}
 .loginCard>svg{width:32px;height:32px;color:var(--accent);margin-bottom:16px}
 .loginCard>p{color:var(--muted);margin:8px 0 24px}
+.connectionNotice{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:16px 20px;margin:16px 0;max-width:620px;border:1px solid #e6d6b2;border-radius:12px;background:#fffbf2;color:#493b23}
+.connectionNotice>svg{color:#916219;flex:none}
+.connectionNotice>div{flex:1;min-width:min(190px,100%)}
+.connectionNotice strong{font-weight:600}
+.connectionNotice p{margin:2px 0 0;color:#695d48}

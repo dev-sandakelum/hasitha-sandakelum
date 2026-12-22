@@ -1,9 +1,9 @@
 "use client";
 
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useState,useSyncExternalStore} from "react";
 import {birthdayId,questions} from "../feedback/birthday";
 import {forms as publicForms} from "../feedback/forms";
-import {Archive, ArchiveRestore, ArrowLeft, RefreshCw, Star} from "lucide-react";
+import {Archive, ArchiveRestore, ArrowLeft, RefreshCw, Star, Trash2, WifiOff, CircleAlert} from "lucide-react";
 import s from "./admin.module.css";
 import editor from "./feedbackEditor.module.css";
 import FeedbackEditor,{type View} from "./FeedbackEditor";
@@ -19,6 +19,25 @@ async function request(action:string,fields:object={},signal?:AbortSignal){
   if(res.status===401)throw Error("Sign in through Settings to manage feedback.");
   if(!res.ok)throw Error((await res.json().catch(()=>null))?.error||"Could not load or save feedback. Please retry.");
   return res.json();
+}
+
+function subscribeConnection(change:()=>void){
+  window.addEventListener("online",change);
+  window.addEventListener("offline",change);
+  return ()=>{
+    window.removeEventListener("online",change);
+    window.removeEventListener("offline",change);
+  };
+}
+
+function FeedbackNotice({offline,error,retry}:{offline:boolean;error:string;retry:()=>void}){
+  const Icon=offline?WifiOff:CircleAlert;
+  return <div className={s.connectionNotice} role="status">
+    <Icon aria-hidden="true"/>
+    <div><strong>{offline?"You’re offline":"Feedback request failed"}</strong>
+      <p>{offline?"Feedback will refresh when you reconnect.":error}</p></div>
+    {!offline&&<button type="button" onClick={retry}><RefreshCw/>Retry</button>}
+  </div>;
 }
 
 function survey(id:string,message:string){
@@ -127,6 +146,18 @@ function Responses({form,refresh,revision,onCount}:{form:FormInfo;refresh:()=>vo
       setMessage("Could not confirm the change. Refresh and retry.");
     }finally{setMoving(false)}
   }
+  async function remove(responseId:number){
+    if(!window.confirm("Permanently delete response #"+responseId+"? This cannot be undone."))return;
+    setMoving(true);
+    setMessage("");
+    try{
+      await request("feedback-delete",{id:form.id,responseId});
+      setMessage("Response #"+responseId+" deleted.");
+      refresh();
+    }catch{
+      setMessage("Could not delete the response. Refresh and retry.");
+    }finally{setMoving(false)}
+  }
   return <>
     <div className={s.archiveTabs} role="group" aria-label="Response status">
       <button disabled={moving} aria-pressed={!analytics&&!archived} onClick={()=>{showAnalytics(false);showArchive(false)}}>Inbox ({form.count})</button>
@@ -135,11 +166,11 @@ function Responses({form,refresh,revision,onCount}:{form:FormInfo;refresh:()=>vo
       <span role="status">{message}</span>
     </div>
     {analytics?<Analytics key={revision} id={form.id} onCount={onCount}/>:
-    <ResponseList key={archived+":"+revision} id={form.id} archived={archived} move={move} moving={moving}/>}
+    <ResponseList key={archived+":"+revision} id={form.id} archived={archived} move={move} remove={remove} moving={moving}/>}
   </>;
 }
 
-function ResponseList({id,archived,move,moving}:{id:string;archived:boolean;move:(id:number)=>void;moving:boolean}){
+function ResponseList({id,archived,move,remove,moving}:{id:string;archived:boolean;move:(id:number)=>void;remove:(id:number)=>void;moving:boolean}){
   const [selected,select]=useState<number>();
   const [rows,setRows]=useState<Submission[]>([]);
   const [more,setMore]=useState(false);
@@ -164,12 +195,15 @@ function ResponseList({id,archived,move,moving}:{id:string;archived:boolean;move
     </button>)}
     {!busy&&!error&&!rows.length&&<p>{archived?"No archived responses.":"Inbox is empty."}</p>}
     {busy&&<p role="status">Loading responses…</p>}
-    {error?<><p role="alert">{error} <a href="#settings">Settings</a></p><button onClick={()=>next(page.before)}>Retry</button></>:more&&!busy&&<button onClick={()=>next(rows.at(-1)?.id)}>Load older responses</button>}
+    {error?<FeedbackNotice offline={!navigator.onLine} error={error} retry={()=>next(page.before)}/>:more&&!busy&&<button onClick={()=>next(rows.at(-1)?.id)}>Load older responses</button>}
     </div>
     {current&&<article className={s.responseDetail}>
       <div aria-live="polite"><div className={s.bar}><h2>{respondent(id,current)}</h2>
         <button disabled={moving||busy} onClick={()=>move(current.id)}>
           {archived?<><ArchiveRestore/>Restore</>:<><Archive/>Archive</>}
+        </button>
+        <button className={s.danger} disabled={moving||busy} onClick={()=>remove(current.id)}>
+          <Trash2/>Delete
         </button>
       </div>
       <p>Response #{current.id} · {new Date(current.received_at).toLocaleString()}{current.rating&&" · "+current.rating+"/5"}{current.form_version!=null&&" · Version "+current.form_version}</p></div>
@@ -185,6 +219,13 @@ export default function FeedbackManager({responseForm}:{responseForm:string}){
   const [error,report]=useState("");
   const [busy,wait]=useState(false);
   const [revision,reload]=useState(0);
+  const online=useSyncExternalStore(subscribeConnection,()=>navigator.onLine,()=>true);
+  const refresh=()=>{report("");reload(v=>v+1)};
+  useEffect(()=>{
+    function reconnect(){report("");reload(v=>v+1)}
+    window.addEventListener("online",reconnect);
+    return ()=>window.removeEventListener("online",reconnect);
+  },[]);
   useEffect(()=>{
     const controller=new AbortController();
     request("feedback-list",{},controller.signal).then(data=>{if(!controller.signal.aborted)setForms(data.forms)}).catch(e=>{if(!controller.signal.aborted)report(e.message)});
@@ -222,15 +263,16 @@ export default function FeedbackManager({responseForm}:{responseForm:string}){
       {form&&<p>{form.count+form.archivedCount} total · Newest first</p>}</div>
       <button onClick={()=>{report("");reload(revision+1)}}><RefreshCw/> Refresh</button>
     </header>
-    {error?<p role="alert">{error} <a href="#settings">Settings</a></p>:form?
-      <Responses key={form.id} form={form} onCount={onCount} refresh={()=>reload(v=>v+1)} revision={revision}/>:<p>{forms.length?"Form not found.":"Loading responses…"}</p>}
+    {(!online||error)&&<FeedbackNotice offline={!online} error={error} retry={refresh}/>}
+    {online&&!error&&(form?
+      <Responses key={form.id} form={form} onCount={onCount} refresh={()=>reload(v=>v+1)} revision={revision}/>:<p>{forms.length?"Form not found.":"Loading responses…"}</p>)}
   </section>;
   return <section className={s.sources}><header className={s.bar}><h1>Feedback forms</h1>
     <button disabled={busy} onClick={()=>{report("");reload(revision+1)}}>Refresh</button>
     <button className={s.primary} disabled={busy||!forms.length} onClick={()=>open("Details")}>+ New form</button></header>
     {notice&&<p role="status">{notice}</p>}
-    {error&&<p role="alert">{error} <a href="#settings">Settings</a></p>}
-    {!forms.length&&!error&&<p>Loading forms…</p>}
+    {(!online||error)&&<FeedbackNotice offline={!online} error={error} retry={refresh}/>}
+    {online&&!forms.length&&!error&&<p>Loading forms…</p>}
     {forms.map(form=><section className={s.sourceCard} key={form.id}>
       <div className={s.bar}><h2>{form.title}</h2>{form.published&&<button disabled={busy} onClick={()=>toggle(form)}>{form.closed?"Reopen form":"Close form"}</button>}</div>
       <p>{form.published?(form.closed?"Closed":"Accepting feedback"):"Draft"}{form.published&&form.changed&&" · Unpublished changes"} · {form.count} in inbox · {form.archivedCount} archived</p>
