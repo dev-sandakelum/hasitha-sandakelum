@@ -46,7 +46,10 @@ export async function POST(req:NextRequest){
       const login=action==="login";
       if(login&&(typeof password!=="string"||!equal(password,token)))return reply({error:"Invalid owner token."},401);
       const res=reply({ok:true});
-      res.cookies.set("phq",login?session(String(Date.now()+28800000)):"",{httpOnly:true,sameSite:"strict",secure:req.nextUrl.protocol==="https:",path:"/admin",maxAge:login?28800:0});
+      const value=login?session(String(Date.now()+28800000)):"";
+      const options={httpOnly:true,sameSite:"strict" as const,secure:req.nextUrl.protocol==="https:",maxAge:login?28800:0};
+      res.cookies.set("phq",value,{...options,path:"/admin"});
+      res.cookies.set("phq-api",value,{...options,path:"/api"});
       return res;
     }
     if(!(Number(expiry)>Date.now()&&equal(cookie,session(expiry))))return reply({error:"Sign in to access REST sources."},401);
@@ -142,7 +145,9 @@ export async function POST(req:NextRequest){
         const {config,items,updated,error,builtin}=unpack(row);
         return {id:row.id,builtin,name:config.name,enabled:!!row.enabled,updated,error,protected:!!(config.auth||config.params||config.endpoint.includes("?")),items:row.enabled?items.sort(newestFirst).map(({id,title,body,type,createdAt,seen,done,updatedAt})=>({id,title,body,type,createdAt,seen,done,updatedAt})):[]};
       });
-      return reply({sources});
+      const result=reply({sources});
+      if(action==="list")result.cookies.set("phq-api",cookie,{httpOnly:true,sameSite:"strict",secure:req.nextUrl.protocol==="https:",path:"/api",expires:new Date(Number(expiry))});
+      return result;
     }finally{db.close()}
   }catch(e){return reply({error:e instanceof InputError?e.message:"Request failed. Check the connection and retry."},400)}
 }

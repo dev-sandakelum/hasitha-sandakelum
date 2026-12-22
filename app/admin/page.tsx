@@ -6,6 +6,8 @@ import LinkManager from "./LinkManager";
 import BlogManager from "./BlogManager";
 import MemoryManager from "./memories/MemoryManager";
 import CvManager from "./CvManager";
+import AppManagement from "./bd4/AppManagement";
+import { LayoutGrid } from "lucide-react";
 import { Sources, useSources } from "./sources/Sources";
 import { BookOpen, Images, Link2, MessageSquare, Rss, Settings, House, ClipboardCheck, Plus, Search, Funnel, ArrowUpDown, FileText } from "lucide-react";
 import { TaskForm, TaskRow } from "./components";
@@ -19,8 +21,10 @@ const managers = [
   { name: "Memories", icon: Images, page: MemoryManager },
   { name: "Links", icon: Link2, page: LinkManager },
   { name: "CV", icon: FileText, page: CvManager },
+  { name: "App management", icon: LayoutGrid, page: AppManagement },
 ];
 const sections = ["Home", ...managers.map(item => item.name), "Settings"];
+const sectionHash=(name:string)=>name==="App management"?"apps/bd4":name.toLowerCase();
 const read=():Task[]=>JSON.parse(localStorage.getItem(key)??"[]");
 async function taskRequest(action:string,data:object={}){
   const response=await fetch("/admin/sources",{method:"POST",headers:{"Content-Type":"application/json","X-PersonalHQ":"1"},body:JSON.stringify({action,...data})});
@@ -80,7 +84,7 @@ function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
       const responses=hash.match(/^feedback\/([\w-]+)\/responses$/);
       setResponseForm(responses?.[1]??"");
       if(responses){setView("Feedback");return}
-      setView(hash.startsWith("source/") ? hash : sections.find(name => name.toLowerCase() === hash) ?? "All Tasks");
+      setView(hash.startsWith("source/") ? hash : sections.find(name => sectionHash(name) === hash) ?? "All Tasks");
       search("");select("");setFilters(false);
     }
     queueMicrotask(()=>{refresh();route()});
@@ -109,7 +113,7 @@ function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
   function navigate(v:string){
     if(v!=="Feedback"&&!window.dispatchEvent(new Event("feedback-leave",{cancelable:true})))return;
     setResponseForm("");
-    const hash=sections.includes(v) ? v.toLowerCase() : v.startsWith("source/") ? v : "tasks";
+    const hash=sections.includes(v) ? sectionHash(v) : v.startsWith("source/") ? v : "tasks";
     if(location.hash!=="#"+hash)history.pushState(null,"","#"+hash);
     setView(v);search("");select("");setFilters(false);
   }

@@ -1,13 +1,39 @@
 import "server-only";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   NoSuchKey,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
 
-type ImageFolder = "blog-images" | "speaker-memories";
+type ImageFolder = "blog-images" | "speaker-memories" | "bdposts";
+
+export function isPostKey(key: unknown): key is string {
+  return (
+    typeof key === "string" &&
+    /^bdposts\/[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\.webp$/.test(
+      key,
+    )
+  );
+}
+
+export async function postImage(key: string, operation: "check" | "sign") {
+  const r2 = storage();
+  if (!r2 || !isPostKey(key)) throw Error("Invalid post image configuration.");
+  const params = { Bucket: r2.bucket, Key: key };
+  if (operation === "check") {
+    await r2.client.send(new HeadObjectCommand(params), {
+      abortSignal: AbortSignal.timeout(10000),
+    });
+    return;
+  }
+  return getSignedUrl(r2.client, new GetObjectCommand(params), {
+    expiresIn: 600,
+  });
+}
 
 let client: S3Client | undefined;
 
