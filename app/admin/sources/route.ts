@@ -3,13 +3,12 @@ import {siteLinks} from "../../site-links/store";
 import {managePosts} from "../../blogs/store";
 import {manageFeedback,request} from "../../feedback/store";
 import {validate,type Task} from "../tasks";
-import {mkdirSync} from "node:fs";
+import {openSources} from "./storage";
 import {NextRequest,NextResponse} from "next/server";
 import {fetchItems,InputError} from "./api";
 import {initial,type Config,type Notice} from "./model";
 
 type RecordData={builtin?:"tecmis";config:Config;items:Notice[];updated:string;error:string};
-type Row={id:string;enabled:number;version:number;data:string};
 const reply=(value:unknown,status=200)=>NextResponse.json(value,{status,headers:{"Cache-Control":"no-store"}});
 function equal(a:string,b:string){
   return Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
@@ -76,19 +75,17 @@ export async function POST(req:NextRequest){
       const bytes=Buffer.concat([cipher.update(JSON.stringify(data)),cipher.final()]);
       return Buffer.concat([iv,cipher.getAuthTag(),bytes]).toString("base64");
     };
-    const unpack=(row:Row):RecordData=>{
+    const unpack=(row:{data:string}):RecordData=>{
       const buf=Buffer.from(row.data,"base64");
       const cipher=createDecipheriv("aes-256-gcm",key,buf.subarray(0,12));
       cipher.setAuthTag(buf.subarray(12,28));
       return JSON.parse(Buffer.concat([cipher.update(buf.subarray(28)),cipher.final()]).toString());
     };
-    const sqlite=process.getBuiltinModule("node:sqlite") as typeof import("node:sqlite");
-    mkdirSync(".personalhq",{recursive:true,mode:0o700});
-    const db=new sqlite.DatabaseSync(".personalhq/sources.sqlite");
+    let store;
     try{
-      db.exec("CREATE TABLE IF NOT EXISTS sources(id TEXT PRIMARY KEY, enabled INTEGER, version INTEGER, data TEXT)");
+      store=await openSources();
       // Bind an existing TECMIS source once, preserving its URL, toggle and cached notices.
-      const rows=db.prepare("SELECT * FROM sources").all() as Row[];
+      const rows=store.rows;
       if(!rows.some(row=>unpack(row).builtin==="tecmis")&&process.env.TECMIS_ACCESS_LINK){
         const target=URL.parse(process.env.TECMIS_ACCESS_LINK);
         const existing=rows.find(row=>{
@@ -99,10 +96,9 @@ export async function POST(req:NextRequest){
         const preset:RecordData={builtin:"tecmis",config:{...initial,name:"TECMIS"},items:[],updated:"",error:""};
         if(existing){
           const old=unpack(existing);
-          db.prepare("UPDATE sources SET data=?,version=version+1 WHERE id=? AND version=?")
-            .run(seal({...old,builtin:"tecmis",config:{...preset.config,name:old.config.name}}),existing.id,existing.version);
+          existing.data=seal({...old,builtin:"tecmis",config:{...preset.config,name:old.config.name}});
         }else{
-          db.prepare("INSERT OR IGNORE INTO sources VALUES ('tecmis',0,0,?)").run(seal(preset));
+          if(!rows.some(r=>r.id==="tecmis"))rows.push({id:"tecmis",enabled:0,version:0,data:seal(preset)});
         }
       }
       if(action==="test"||action==="save"){
@@ -110,45 +106,53 @@ export async function POST(req:NextRequest){
         if(action==="save"&&(!proof||!equal(sign("tested:"+signature),proof)))throw new InputError("Test this configuration first.");
         const items=await fetchItems(config);
         if(action==="test")return reply({proof:sign("tested:"+signature),count:items.length,preview:items.sort(newestFirst).slice(0,3).map(({id,title,type,body,createdAt})=>({id,title,type,createdAt,body:body.slice(0,400)}))});
-        db.prepare("INSERT INTO sources VALUES (?,0,0,?) ON CONFLICT(id) DO NOTHING").run(signature,seal({config,items,updated:new Date().toISOString(),error:""}));
+        if(!rows.some(r=>r.id===signature))rows.push({id:signature,enabled:0,version:0,data:seal({config,items,updated:new Date().toISOString(),error:""})});
       }else if(action==="rename"){
         if(typeof name!=="string"||!name.trim()||name.trim().length>100)throw new InputError("Enter a name of up to 100 characters.");
-        const row=db.prepare("SELECT * FROM sources WHERE id=?").get(id) as Row|undefined;
+        const row=rows.find(r=>r.id===id);
         if(!row)throw new InputError("Source no longer available.");
         const data=unpack(row);
         data.config.name=name.trim();
-        if(!db.prepare("UPDATE sources SET data=?,version=version+1 WHERE id=? AND version=?").run(seal(data),id,row.version).changes)
-          throw new InputError("Source changed. Retry the rename.");
+        row.data=seal(data);
       }else if(action==="disable"||action==="enable"){
-        const row=db.prepare("SELECT * FROM sources WHERE id=?").get(id) as Row|undefined;
+        const row=rows.find(r=>r.id===id);
         if(action==="enable"&&row&&!row.enabled&&unpack(row).builtin==="tecmis"){
           const data=unpack(row);
           data.items=await fetchItems(tecmisConfig());
           data.updated=new Date().toISOString();
           data.error="";
-          if(!db.prepare("UPDATE sources SET enabled=1,data=?,version=version+1 WHERE id=? AND version=?")
-            .run(seal(data),id,row.version).changes)throw new InputError("Source changed. Retry enabling TECMIS.");
-        }else if(!db.prepare("UPDATE sources SET enabled=?,version=version+1 WHERE id=?").run(Number(action==="enable"),id).changes)
-          throw new InputError("Source no longer available.");
+          row.data=seal(data);
+        }
+        if(!row)throw new InputError("Source no longer available.");
+        row.enabled=Number(action==="enable");
       }else if(action==="refresh"){
-        const row=db.prepare("SELECT * FROM sources WHERE id=? AND enabled=1").get(id) as Row|undefined;
-        if(row){
+        const row=rows.find(r=>r.id===id);
+        if(row?.enabled){
           const data=unpack(row);
           try{
             data.items=await fetchItems(data.builtin?tecmisConfig():data.config);
             data.updated=new Date().toISOString();data.error="";
           }catch(e){data.error=e instanceof InputError?e.message:"Connection failed or timed out."}
-          db.prepare("UPDATE sources SET data=?,version=version+1 WHERE id=? AND enabled=1 AND version=?").run(seal(data),id,row.version);
+          row.data=seal(data);
         }
       }
-      const sources=(db.prepare("SELECT * FROM sources").all() as Row[]).map(row=>{
+      const sources=rows.map(row=>{
         const {config,items,updated,error,builtin}=unpack(row);
         return {id:row.id,builtin,name:config.name,enabled:!!row.enabled,updated,error,protected:!!(config.auth||config.params||config.endpoint.includes("?")),items:row.enabled?items.sort(newestFirst).map(({id,title,body,type,createdAt,seen,done,updatedAt})=>({id,title,body,type,createdAt,seen,done,updatedAt})):[]};
       });
+      await store.save();
       const result=reply({sources});
       if(action==="list")result.cookies.set("phq-api",cookie,{httpOnly:true,sameSite:"strict",secure:req.nextUrl.protocol==="https:",path:"/api",expires:new Date(Number(expiry))});
       return result;
-    }finally{db.close()}
+    }catch(error){
+      if(error instanceof InputError)throw error;
+      console.error("REST source storage failed",error instanceof Error?error.name:"Unknown");
+      const message="REST source settings are unavailable. Retry in Settings.";
+      if(action!=="list")return reply({error:message},503);
+      const result=reply({sources:[],warning:message});
+      result.cookies.set("phq-api",cookie,{httpOnly:true,sameSite:"strict",secure:req.nextUrl.protocol==="https:",path:"/api",expires:new Date(Number(expiry))});
+      return result;
+    }finally{store?.close()}
   }catch(e){return reply({error:e instanceof InputError?e.message:"Request failed. Check the connection and retry."},400)}
 }
 

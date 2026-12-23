@@ -105,6 +105,7 @@ export function useSources(){
       if(!response||action==="logout"){set(null);return}
       if(action==="login")return requestSources("list");
       set(response.sources);
+      if(response.warning)report(response.warning);
       if(action==="enable"&&!response.sources.find((s:Source)=>s.id===id)?.builtin)return requestSources("refresh",id);
     }catch(e){report((e as Error).message)}
     finally{busy(old=>old.filter(x=>x!==id))}

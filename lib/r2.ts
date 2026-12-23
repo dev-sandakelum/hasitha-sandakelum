@@ -51,7 +51,7 @@ export async function deleteSpeakerImages(id: string) {
   }
 }
 
-function storage() {
+export function storage() {
   const account = process.env.R2_ACCOUNT_ID;
   const accessKeyId = process.env.R2_ACCESS_KEY_ID;
   const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;

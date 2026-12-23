@@ -10,6 +10,7 @@ import FeedbackEditor,{type View} from "./FeedbackEditor";
 import type {Answer,Saved} from "../feedback/model";
 import type {summarize} from "../feedback/analytics";
 import styles from "./analytics.module.css";
+import {OptionImage} from "../feedback/BirthdayForm";
 
 type FormInfo={id:string;title:string;closed:boolean;count:number;archivedCount:number;published:boolean;changed:boolean};
 type Submission={id:number;rating:number|null;message:string;received_at:string;answers?:Answer[];form_version:number|null};
@@ -106,24 +107,30 @@ function Analytics({id,onCount}:{id:string;onCount:(count:number)=>void}){
     {!data&&!error&&<p role="status">Calculating results…</p>}
     {data&&<>
       <div className={styles.summary}>
-        <div>Inbox responses<strong>{data.count}</strong></div>
-        <div>Last 24 hours<strong>{data.recent}</strong></div>
-        <div>Updated {new Date(data.updated).toLocaleTimeString()}<br/>Refreshes every 10 seconds</div>
+        <div>Inbox responses<strong>{data.count}</strong><small>Archived responses excluded</small></div>
+        <div>Last 24 hours<strong>{data.recent}</strong><small>New responses</small></div>
+        <div className={styles.freshness}><span className={styles.liveDot}/>Updated {new Date(data.updated).toLocaleTimeString()}<br/>Refreshes every 10 seconds</div>
       </div>
       {!data.count?<p>Results will appear when someone submits feedback.</p>:
         <div className={styles.grid}>{data.questions.map(q=>
-          <article key={q.id}>
+          <article key={q.id} className={q.type==="Picture choice"?styles.pictureQuestion:undefined}>
+            <span className={styles.kind}>{q.type}</span>
             <h3>{q.title}</h3>
-            <p>{q.answered} of {data.count} answered{q.type==="Multiple choice"?" · Multiple selections allowed":""}</p>
-            {q.average!==null&&<strong>{q.average.toFixed(2)} / 5 average</strong>}
-            {q.answered>0&&q.bars.map(({label,count})=>{
+            <p>{q.answered} of {data.count} answered · {Math.round(100*q.answered/data.count)}% participation{q.type==="Multiple choice"?" · Multiple selections allowed":""}</p>
+            {q.average!==null&&<div className={styles.rating}><Star size={22} aria-hidden="true"/><strong>{q.average.toFixed(2)} <small>/ 5</small></strong><span>Average rating</span></div>}
+            {!q.answered&&<p>No answers yet.</p>}
+            {q.answered>0&&!q.bars.length&&<p>Read written answers in the response list.</p>}
+            <div className={q.type==="Picture choice"?styles.imageResults:undefined}>{q.answered>0&&q.bars.map(({label,count,image,alt})=>{
               const percent=Math.round(100*count/q.answered);
-              return <div key={label} className={styles.result}>
+              const leading=q.average===null&&count>0&&count===q.bars[0]?.count;
+              return <div key={label} className={`${styles.result} ${leading?styles.leading:""}`}>
+                {image&&<div className={styles.optionImage}><OptionImage id={id} option={{id:label,label,image,alt}}/></div>}
                 <span>{label}{q.average!==null?" / 5":""}</span>
                 <b>{count} · {percent}%</b>
-                <div><i style={{width:percent+"%"}}/></div>
+                <div className={styles.track} aria-hidden="true"><i style={{width:percent+"%"}}/></div>
+                {leading&&<small className={styles.topChoice}>Top choice{q.bars.filter(b=>b.count===count).length>1?" · tied":""}</small>}
               </div>;
-            })}
+            })}</div>
           </article>
         )}</div>}
     </>}

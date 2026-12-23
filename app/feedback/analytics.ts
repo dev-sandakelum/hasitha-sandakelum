@@ -45,7 +45,10 @@ export function summarize(id: string, form: Definition, rows: AnalyticsRow[]) {
         counts.set(label, (counts.get(label) ?? 0) + 1);
       }
     }
-    const bars = Array.from(counts, ([label,count]) => ({ label, count }));
+    const bars = Array.from(counts, ([label,count]) => {
+      const option = block.options?.find(option => option.label === label);
+      return { label, count, image: option?.image, alt: option?.alt };
+    });
     if (!rating) bars.sort((a,b) => b.count - a.count);
     return { id: block.id, title: block.title, type: block.type, answered, bars,
       average: rating && answered ? total / answered : null };
