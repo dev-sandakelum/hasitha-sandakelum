@@ -274,7 +274,7 @@ export default function FeedbackManager({responseForm}:{responseForm:string}){
     {online&&!error&&(form?
       <Responses key={form.id} form={form} onCount={onCount} refresh={()=>reload(v=>v+1)} revision={revision}/>:<p>{forms.length?"Form not found.":"Loading responses…"}</p>)}
   </section>;
-  return <section className={s.sources}><header className={s.bar}><h1>Feedback forms</h1>
+  return <section className={s.sources}><header className={s.bar}><div><h1>Feedback forms</h1><p>{forms.length} forms · {forms.filter(f=>f.published).length} published</p></div>
     <button disabled={busy} onClick={()=>{report("");reload(revision+1)}}>Refresh</button>
     <button className={s.primary} disabled={busy||!forms.length} onClick={()=>open("Details")}>+ New form</button></header>
     {notice&&<p role="status">{notice}</p>}

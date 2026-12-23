@@ -1,4 +1,7 @@
-import {useCallback,useEffect,useState,useRef} from "react";
+import {batchLevel,isForBatch,watchBatchLevel} from "./audience";
+import {NoticeCard} from "./NoticeCard";
+import board from "./techmis.module.css";
+import {useSyncExternalStore,useMemo,useCallback,useEffect,useState,useRef} from "react";
 import Markdown from "react-markdown";
 import {initial,type Config,type Notice,type Source} from "./model";
 import s from "../admin.module.css";
@@ -23,8 +26,8 @@ function noticeDay(timestamp: string) {
   return Number.isFinite(date.getTime()) && date.toISOString().startsWith(day) ? day : "";
 }
 
-function NoticeDetails({n, grouped}: {n: Notice; grouped: boolean}) {
-  const stamp = grouped ? n.createdAt.slice(11) : n.createdAt;
+function NoticeDetails({n}: {n: Notice}) {
+  const stamp = n.createdAt;
   return <details>
     <summary>{n.title} <small>{[n.type, stamp].filter(Boolean).join(" · ")}</small></summary>
     <p>{[n.updatedAt&&"Updated "+n.updatedAt,typeof n.seen==="boolean"&&(n.seen?"Seen":"Unseen"),typeof n.done==="boolean"&&(n.done?"Done":"Open")].filter(Boolean).join(" · ")}</p>
@@ -32,11 +35,39 @@ function NoticeDetails({n, grouped}: {n: Notice; grouped: boolean}) {
   </details>;
 }
 
-function Notices({items, groupByDate=false}:{items:Notice[]; groupByDate?:boolean}){
+type ReadProps={mark:(id:string,read:boolean)=>void; saving:boolean};
+
+export function InboxCount({items}:{items:Notice[]}){
+  const level=useSyncExternalStore(watchBatchLevel,batchLevel,()=>2);
+  const count=items.filter(n=>!n.seen&&isForBatch(n,level)).length;
+  return <span className={board.count} aria-live="polite">{count>0&&<b aria-label={count+" unread notices"}>{count}</b>}</span>;
+}
+
+function TechmisInbox({items,...read}:{items:Notice[]}&ReadProps){
+  const [archived,setArchived]=useState(false);
+  const level=useSyncExternalStore(watchBatchLevel,batchLevel,()=>2);
+  const folders=useMemo(()=>{
+    const inbox:Notice[]=[], archive:Notice[]=[];
+    for(const item of items)(isForBatch(item,level)?inbox:archive).push(item);
+    return [inbox,archive];
+  },[items,level]);
+  return <>
+    <div className={board.folders} role="group" aria-label="Techmis notices">
+      {["ICT · 9th batch","Archived"].map((label,i)=>
+        <button key={label} type="button" aria-pressed={archived===!!i} onClick={()=>setArchived(!!i)}>
+          {label}<span>{folders[i].length}</span>
+          {folders[i].some(n=>!n.seen)&&<small className={board.unread}>{folders[i].filter(n=>!n.seen).length} unread</small>}
+        </button>)}
+    </div>
+    <Notices key={String(archived)} items={folders[Number(archived)]} read={read}/>
+  </>;
+}
+
+function Notices({items,read}:{items:Notice[];read?:ReadProps}){
   const [limit,more]=useState(25);
   const visible = items.slice(0,limit);
   const groups = new Map<string,Notice[]>();
-  if (groupByDate) {
+  if (read) {
     for (const notice of visible) {
       const day = noticeDay(notice.createdAt);
       if (!groups.has(day)) groups.set(day, []);
@@ -45,12 +76,12 @@ function Notices({items, groupByDate=false}:{items:Notice[]; groupByDate?:boolea
   }
   if (!items.length) return <p>No notices returned</p>;
   return <div className={s.notices}>
-    {groupByDate ? [...groups.keys()].sort().reverse().map(day=>(
-      <section key={day} className={s.noticeDay}>
+    {read ? [...groups.keys()].sort().reverse().map(day=>(
+      <section key={day} className={board.day}>
         <h3>{day ? dateHeading.format(new Date(day)) : "Unknown date"}</h3>
-        {groups.get(day)?.map(n=><NoticeDetails key={n.id} n={n} grouped={!!day}/>)}
+        <div className={board.grid}>{groups.get(day)?.map(n=><NoticeCard key={n.id} notice={n} {...read}/>)}</div>
       </section>
-    )) : visible.map(n=><NoticeDetails key={n.id} n={n} grouped={false}/>)}
+    )) : visible.map(n=><NoticeDetails key={n.id} n={n}/>)}
     {limit<items.length&&<button onClick={()=>more(limit+25)}>Show more ({items.length-limit} remaining)</button>}
   </div>;
 }
@@ -93,11 +124,17 @@ export function useSources(){
   const [error,report]=useState("");
   const [working,busy]=useState<string[]>([]);
   const revision=useRef(0);
+  const writes=useRef(Promise.resolve());
   const run=useCallback(async function requestSources(action:string,id="",value=""):Promise<void>{
     const version=++revision.current;
     report("");busy(old=>[...old,id]);
     try{
-      const response=await call(action,{id,...(action==="login"?{password:value}:{name:value})});
+      const send=()=>call(action,{id,...(action==="login"?{password:value}:
+        action==="read"||action==="unread"?{noticeId:value}:{name:value})});
+      const queued=["refresh","read","unread"].includes(action);
+      const result=queued?writes.current.then(send):send();
+      if(queued)writes.current=result.then(()=>{},()=>{});
+      const response=await result;
       if(version!==revision.current){
         if(action!=="list"&&action!=="logout")await requestSources("list");
         return;
@@ -117,6 +154,26 @@ export function useSources(){
     window.addEventListener("hashchange",refresh);
     return ()=>{window.removeEventListener("focus",refresh);window.removeEventListener("hashchange",refresh)};
   },[run]);
+  const feed=list?.find(source=>source.enabled&&source.builtin==="tecmis");
+  const feedId=feed?.id;
+  const updated=feed?.updated;
+  useEffect(()=>{
+    if(!feedId)return;
+    let last=Date.parse(updated||"")||0;
+    function poll(){
+      if(document.hidden||Date.now()-last<60000)return;
+      last=Date.now();
+      void run("refresh",feedId);
+    }
+    const timer=window.setInterval(poll,60000);
+    const start=window.setTimeout(poll,0);
+    document.addEventListener("visibilitychange",poll);
+    return ()=>{
+      window.clearInterval(timer);
+      window.clearTimeout(start);
+      document.removeEventListener("visibilitychange",poll);
+    };
+  },[feedId,updated,run]);
   function saved(sources:Source[]){revision.current++;set(sources)}
   return {list,error,working,run,saved};
 }
@@ -127,6 +184,8 @@ export function Sources({state,settings=false,sourceId}:{state:ReturnType<typeof
   const [renaming,rename]=useState("");
   const selected=list?.find(x=>x.id===sourceId&&x.enabled);
   return <section className={s.sources}>
+    {selected&&<header className={s.bar}><div><h1>{selected.name}</h1><p>{selected.items.length} notices</p></div>
+      <button disabled={working.includes(selected.id)} onClick={()=>run("refresh",selected.id)}>Refresh</button></header>}
     {error&&<div role="alert">{error} <button onClick={()=>run("list")}>Reload</button></div>}
     {list===undefined&&!error&&<p>Loading sources…</p>}
     {list===null&&settings&&<form className={s.sourceCard} onSubmit={e=>{e.preventDefault();void run("login","",String(new FormData(e.currentTarget).get("token")))}}>
@@ -136,15 +195,15 @@ export function Sources({state,settings=false,sourceId}:{state:ReturnType<typeof
     {list&&sourceId&&!selected&&<section className={s.sourceCard}><h2>Source disabled or unavailable</h2><a href="#settings">Open Settings</a></section>}
     {list&&settings&&!adding&&<div className={s.bar}><h2>REST APIs</h2><button onClick={()=>run("logout")}>Sign out</button><button className={s.primary} onClick={()=>add(true)}>Add REST API</button></div>}
     {list&&settings&&adding&&<Setup cancel={()=>add(false)} saved={sources=>{saved(sources);add(false)}}/>}
-    {list?.filter(x=>settings||(x.enabled&&(!sourceId||x.id===sourceId))).map(x=><section className={s.sourceCard} key={x.id}>
-      <div className={s.bar}>
-        {sourceId?<h1>{x.name}</h1>:<h2>{x.enabled?<a href={"#source/"+x.id}>{x.name}</a>:x.name}</h2>}
+    {list?.filter(x=>settings||(x.enabled&&(!sourceId||x.id===sourceId))).map(x=><section className={sourceId&&x.builtin==="tecmis"?board.board:s.sourceCard} key={x.id}>
+      {!sourceId&&<div className={s.bar}>
+        <h2>{x.enabled?<a href={"#source/"+x.id}>{x.name}</a>:x.name}</h2>
         {x.enabled&&<button disabled={working.includes(x.id)} onClick={()=>run("refresh",x.id)}>{working.includes(x.id)?"Refreshing…":x.error?"Retry":"Refresh"}</button>}
         {settings&&<>
           <button onClick={()=>rename(x.id)}>Rename</button>
           <button disabled={!x.enabled&&working.includes(x.id)} onClick={()=>run(x.enabled?"disable":"enable",x.id)}>{x.enabled?"Disable":"Enable"}</button>
         </>}
-      </div>
+      </div>}
       {settings&&renaming===x.id&&<form onSubmit={e=>{
         e.preventDefault();
         void run("rename",x.id,String(new FormData(e.currentTarget).get("name")));
@@ -155,7 +214,7 @@ export function Sources({state,settings=false,sourceId}:{state:ReturnType<typeof
       </form>}
       <p>{settings&&x.protected&&"Credentials •••••• · "}{x.enabled?x.items.length+" items · Updated "+new Date(x.updated).toLocaleString():"Disabled"}</p>
       {x.enabled&&x.error&&<p role="alert">Stale data · {x.error}</p>}
-      {sourceId&&<Notices items={x.items} groupByDate={x.builtin==="tecmis"}/>}
+      {sourceId&&(x.builtin==="tecmis"?<TechmisInbox items={x.items} saving={working.includes(x.id)} mark={(noticeId,read)=>void run(read?"read":"unread",x.id,noticeId)}/>:<Notices items={x.items}/>)}
       {!sourceId&&!settings&&<a href={"#source/"+x.id}>View all items</a>}
     </section>)}
   </section>

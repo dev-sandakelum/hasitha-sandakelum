@@ -1,6 +1,5 @@
 form.manager {
-  max-width: 940px;
-  margin: auto;
+  margin: 0;
   padding: 0;
   gap: 20px;
   grid-template-columns: minmax(0, 1fr);

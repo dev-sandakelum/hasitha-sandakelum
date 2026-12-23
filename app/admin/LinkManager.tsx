@@ -58,7 +58,7 @@ export default function LinkManager() {
   if (!links)
     return (
       <section>
-        <h1>Links</h1>
+        <header><h1>Links</h1></header>
         {message ? (
           <>
             <p role="alert">{message}</p>
@@ -96,8 +96,8 @@ export default function LinkManager() {
         }
       }}
     >
-      <div className={s.top}>
-        <h1>Links</h1>
+      <header className={s.top}>
+        <div><h1>Links</h1><p>Manage destinations and homepage visibility</p></div>
         <span role="status">
           {invalid
             ? "Check highlighted links."
@@ -106,7 +106,7 @@ export default function LinkManager() {
         <button className={admin.primary} disabled={busy || invalid || !dirty}>
           {busy ? "Saving…" : "Save changes"}
         </button>
-      </div>
+      </header>
       <p>
         Turn off “Show in hero” to hide a link only in the homepage intro.
         Clear its address to hide it everywhere.

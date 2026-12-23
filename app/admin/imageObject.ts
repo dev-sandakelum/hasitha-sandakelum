@@ -27,8 +27,8 @@ export function imageObject(
   );
 }
 
-export async function decodeUpload(req: NextRequest) {
-  if (Number(req.headers.get("content-length")) > maxBytes)
+export async function decodeUpload(req: NextRequest | File) {
+  if (("headers" in req ? Number(req.headers.get("content-length")) : req.size) > maxBytes)
     return fail("Choose an image up to 4 MB.", 413);
   let bytes;
   try {

@@ -3,10 +3,19 @@
   margin: 16px 0 26px;
 }
 .tabs {
+  flex-wrap: wrap;
+  margin-block: 12px 20px;
   display: flex;
   align-items: baseline;
   gap: 16px;
 }
+.directory{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.directory a{display:flex;align-items:center;justify-content:space-between;padding:16px 18px}
+.directory a+a{border-top:1px solid var(--line)}
+.directory a:hover{background:#f8fafc}
+.directory p,.directory svg{color:var(--muted)}
+.directory strong{font-size:15px}
+.tabs nav { margin:0; }
 .tabs nav button[aria-pressed="true"] {
   padding: 6px 20px;
   background: white;

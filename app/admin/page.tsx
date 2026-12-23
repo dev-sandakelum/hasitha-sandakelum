@@ -6,11 +6,13 @@ import LinkManager from "./LinkManager";
 import BlogManager from "./BlogManager";
 import MemoryManager from "./memories/MemoryManager";
 import CvManager from "./CvManager";
-import AppManagement from "./bd4/AppManagement";
-import { LayoutGrid } from "lucide-react";
-import { Sources, useSources } from "./sources/Sources";
+import AppManagement, { apps } from "./bd4/AppManagement";
+import { LayoutGrid, Menu, X, ArrowUpRight, ChevronDown } from "lucide-react";
+import Image from "next/image";
+import { InboxCount, Sources, useSources } from "./sources/Sources";
 import { BookOpen, Images, Link2, MessageSquare, Rss, Settings, House, ClipboardCheck, Plus, Search, Funnel, ArrowUpDown, FileText } from "lucide-react";
 import { TaskForm, TaskRow } from "./components";
+import Assistant from "./assistant/Assistant";
 import { categories, iso, pretty, type Task, type Category } from "./tasks";
 import s from "./admin.module.css";
 
@@ -21,10 +23,9 @@ const managers = [
   { name: "Memories", icon: Images, page: MemoryManager },
   { name: "Links", icon: Link2, page: LinkManager },
   { name: "CV", icon: FileText, page: CvManager },
-  { name: "App management", icon: LayoutGrid, page: AppManagement },
 ];
 const sections = ["Home", ...managers.map(item => item.name), "Settings"];
-const sectionHash=(name:string)=>name==="App management"?"apps/bd4":name.toLowerCase();
+const sectionHash=(name:string)=>name.toLowerCase();
 const read=():Task[]=>JSON.parse(localStorage.getItem(key)??"[]");
 async function taskRequest(action:string,data:object={}){
   const response=await fetch("/admin/sources",{method:"POST",headers:{"Content-Type":"application/json","X-PersonalHQ":"1"},body:JSON.stringify({action,...data})});
@@ -49,6 +50,8 @@ export default function AdminPage(){
 }
 
 function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
+  const [menu,setMenu]=useState(false);
+  const [expanded,setExpanded]=useState(false);
   const signedOut=sources.list===null;
   const [tasks,setTasks]=useState<Task[]>([]);
   const [today,setToday]=useState("");
@@ -83,6 +86,9 @@ function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
       }
       const responses=hash.match(/^feedback\/([\w-]+)\/responses$/);
       setResponseForm(responses?.[1]??"");
+      if(hash==="apps"||apps.some(a=>a.path===hash)){
+        setExpanded(true);setView(hash);return;
+      }
       if(responses){setView("Feedback");return}
       setView(hash.startsWith("source/") ? hash : sections.find(name => sectionHash(name) === hash) ?? "All Tasks");
       search("");select("");setFilters(false);
@@ -97,6 +103,7 @@ function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
   const sourceId=view.startsWith("source/")?view.slice(7):"";
   const settings=view==="Settings";
   const home=view==="Home";
+  const inApps=view==="apps"||view.startsWith("apps/");
   const Manager = managers.find(item => item.name === view)?.page;
   const pending=tasks.filter(t=>t.status==="Pending");
   const rows=(home?pending:tasks).filter(t=>{
@@ -134,18 +141,30 @@ function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
   }
   const error=failed?"Could not save changes. Check your connection and retry.":"";
   return <div className={s.shell}>
-    <aside>
-      <strong><ClipboardCheck/>PersonalHQ</strong>
+    <div className={s.mobileBar}><button aria-label="Toggle navigation" aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button> PersonalHQ</div>
+    <aside className={s.sidebar} data-open={menu} onClick={event=>{if((event.target as Element).closest("button,a"))setMenu(false)}}>
+      <strong><LayoutGrid/>PersonalHQ</strong>
+      <a className={s.profile} href="/" target="_blank" rel="noopener noreferrer"><Image src="/flow-portrait.png" width={24} height={24} alt=""/>Hasitha Sandakelum<ArrowUpRight/></a>
+      <small>Workspace</small>
       <button aria-pressed={home} onClick={()=>navigate("Home")}><House/>Home <span>{pending.length}</span></button>
-      <button aria-pressed={!home&&!settings&&!sourceId&&!Manager} onClick={()=>navigate("All Tasks")}><ClipboardCheck/>To-do</button>
+      <button aria-pressed={!inApps&&!home&&!settings&&!sourceId&&!Manager} onClick={()=>navigate("All Tasks")}><ClipboardCheck/>To-do</button>
+      <small>Portfolio</small>
       {managers.map(({ name, icon: Icon }) => (
         <button key={name} aria-pressed={view === name} onClick={() => navigate(name)}><Icon/>{name}</button>
       ))}
-      {sources.list?.filter(x=>x.enabled).map(x=><a key={x.id} href={"#source/"+x.id} aria-current={sourceId===x.id?"page":undefined}><Rss/>{x.name}</a>)}
+      <small>Applications</small>
+      <div className={s.appMenu}>
+        <a href="#apps" aria-current={view==="apps"?"page":undefined} onClick={()=>setExpanded(true)}><LayoutGrid/>App management</a>
+        <button aria-label="Toggle applications" aria-controls="app-links" aria-expanded={expanded} onClick={e=>{e.stopPropagation();setExpanded(!expanded)}}><ChevronDown/></button>
+        <div id="app-links" className={s.appLinks} inert={!expanded}>
+          <div>{apps.map(a=><a key={a.path} href={"#"+a.path} aria-current={view===a.path?"page":undefined}>{a.name}</a>)}</div>
+        </div>
+      </div>
+      {sources.list?.filter(x=>x.enabled).map(x=><a key={x.id} href={"#source/"+x.id} aria-current={sourceId===x.id?"page":undefined}><Rss/>{x.name}{x.builtin==="tecmis"&&<InboxCount items={x.items}/>}</a>)}
       <button aria-pressed={settings} onClick={()=>navigate("Settings")}><Settings/>Settings</button>
     </aside>
-    <main>{Manager?<Manager responseForm={responseForm}/>:sourceId?<Sources key={sourceId} state={sources} sourceId={sourceId}/>:settings?<><header><h1>Settings</h1></header><Sources state={sources} settings/></>:<>
-      <header className={s.bar}><div><h1>{home?"Home":"To-Do List"}</h1><p>{home?pending.length+" pending tasks":"Manage, track, and prioritize your tasks and action items."}</p></div><button className={s.primary} onClick={()=>edit(null)}><Plus/>Add Task</button></header>
+    <main>{inApps?<AppManagement key={view} path={view}/>:Manager?<Manager responseForm={responseForm}/>:sourceId?<Sources key={sourceId} state={sources} sourceId={sourceId}/>:settings?<><header><div><h1>Settings</h1><p>Workspace access and REST APIs</p></div></header><Sources state={sources} settings/></>:<>
+      <header className={s.bar}><div><h1>{home?"Home":"To-do"}</h1><p>{pending.length} pending · {tasks.length-pending.length} completed</p></div><button className={s.primary} onClick={()=>edit(null)}><Plus/>Add task</button></header>
       {offline&&<p role="alert">Tasks unavailable. Sign in through Settings, then <button onClick={()=>location.reload()}>retry</button>.</p>}
       {!home&&<>
         <div className={s.tools}>
@@ -168,6 +187,10 @@ function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
           toggle={()=>toggle(t)} edit={()=>edit(t)} remove={()=>{if(confirm("Delete “"+t.title+"”?"))write(t.id)}}/>
       </div>)}
       {home&&<Sources state={sources}/>}</>}</main>
+    <Assistant saved={({action,task})=>{
+      setTasks(old=>action==="delete"?old.filter(t=>t.id!==task.id):[...old.filter(t=>t.id!==task.id),task]);
+      if(offline)taskRequest("tasks-list").then(rows=>{setTasks(rows);setOffline(false)}).catch(()=>setOffline(true));
+    }}/>
     {draft!==undefined&&<TaskForm task={draft??undefined} date={view==="Unscheduled"?"":today} error={error} close={()=>{edit(undefined);retry(undefined)}} save={t=>write(t.id,t)}/>}
   </div>
 }

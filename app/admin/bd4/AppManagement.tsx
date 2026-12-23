@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Search } from "lucide-react";
+import { Search, ChevronRight } from "lucide-react";
 import s from "./bd4.module.css";
 import Posts from "./Posts";
 
@@ -27,13 +27,25 @@ const months = [
   "December",
 ];
 
-export default function AppManagement() {
+export const apps = [
+  {name:"BD4",path:"apps/bd4",description:"Birthdays and posts"},
+  {name:"clacX",path:"apps/clacx",description:"No management tools configured"},
+];
+
+export default function AppManagement({path}:{path:string}) {
   const [tab, setTab] = useState("Birthdays");
+  const app=apps.find(item=>item.path===path);
+  if(!app)return <section>
+    <header><div><h1>App management</h1><p>{apps.length} applications</p></div></header>
+    <div className={s.directory}>{apps.map(item=>
+      <a key={item.path} href={"#"+item.path}><div><strong>{item.name}</strong><p>{item.description}</p></div><ChevronRight/></a>
+    )}</div>
+  </section>;
   return (
     <section className={s.page}>
-      <h1>App management</h1>
+      <header><div><h1>{app.name}</h1><p><a href="#apps">App management</a></p></div></header>
+      {app.path==="apps/bd4"?<>
       <div className={s.tabs}>
-        <strong>BD4</strong>
         <nav aria-label="BD4">
           {["Birthdays", "Posts"].map((label) => (
             <button
@@ -47,6 +59,7 @@ export default function AppManagement() {
         </nav>
       </div>
       {tab === "Posts" ? <Posts /> : <Birthdays />}
+      </>:<p>{app.description}.</p>}
     </section>
   );
 }

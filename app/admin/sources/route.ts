@@ -1,3 +1,4 @@
+import {mergeTechmis} from "./model";
 import {createCipheriv,createDecipheriv,createHmac,randomBytes,timingSafeEqual} from "node:crypto";
 import {siteLinks} from "../../site-links/store";
 import {managePosts} from "../../blogs/store";
@@ -40,7 +41,7 @@ export async function POST(req:NextRequest){
   const cookie=req.cookies.get("phq")?.value||"";
   const expiry=cookie.split(".")[0];
   try{
-    const {action,password,id,config,proof,name,before,closed,task,post,form,archived,responseId}=await req.json();
+    const {action,password,id,noticeId,config,proof,name,before,closed,task,post,form,archived,responseId}=await req.json();
     if(action==="login"||action==="logout"){
       const login=action==="login";
       if(login&&(typeof password!=="string"||!equal(password,token)))return reply({error:"Invalid owner token."},401);
@@ -107,6 +108,16 @@ export async function POST(req:NextRequest){
         const items=await fetchItems(config);
         if(action==="test")return reply({proof:sign("tested:"+signature),count:items.length,preview:items.sort(newestFirst).slice(0,3).map(({id,title,type,body,createdAt})=>({id,title,type,createdAt,body:body.slice(0,400)}))});
         if(!rows.some(r=>r.id===signature))rows.push({id:signature,enabled:0,version:0,data:seal({config,items,updated:new Date().toISOString(),error:""})});
+      }else if(action==="read"||action==="unread"){
+        const row=rows.find(r=>r.id===id&&r.enabled);
+        if(!row)throw new InputError("Source unavailable.");
+        const data=unpack(row);
+        const notice=data.items.find(item=>item.id===noticeId);
+        if(data.builtin!=="tecmis"||!notice)throw new InputError("Notice unavailable.");
+        if(notice.seen!==(action==="read")){
+          notice.seen=action==="read";
+          row.data=seal(data);
+        }
       }else if(action==="rename"){
         if(typeof name!=="string"||!name.trim()||name.trim().length>100)throw new InputError("Enter a name of up to 100 characters.");
         const row=rows.find(r=>r.id===id);
@@ -118,7 +129,7 @@ export async function POST(req:NextRequest){
         const row=rows.find(r=>r.id===id);
         if(action==="enable"&&row&&!row.enabled&&unpack(row).builtin==="tecmis"){
           const data=unpack(row);
-          data.items=await fetchItems(tecmisConfig());
+          data.items=mergeTechmis(data.items,await fetchItems(tecmisConfig()));
           data.updated=new Date().toISOString();
           data.error="";
           row.data=seal(data);
@@ -130,7 +141,8 @@ export async function POST(req:NextRequest){
         if(row?.enabled){
           const data=unpack(row);
           try{
-            data.items=await fetchItems(data.builtin?tecmisConfig():data.config);
+            const incoming=await fetchItems(data.builtin?tecmisConfig():data.config);
+            data.items=data.builtin?mergeTechmis(data.items,incoming):incoming;
             data.updated=new Date().toISOString();data.error="";
           }catch(e){data.error=e instanceof InputError?e.message:"Connection failed or timed out."}
           row.data=seal(data);

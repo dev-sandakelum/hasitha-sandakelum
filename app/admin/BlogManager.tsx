@@ -167,9 +167,9 @@ export default function BlogManager() {
           data-writing={!!post}
         >
           <header className={s.blogBar}>
-            <h1>
+            <div><h1>
               {post ? (view === "Details" ? "Post details" : view) : "Blogs"}
-            </h1>
+            </h1>{!post&&<p>{posts?.length??0} posts · {posts?.filter(p=>p.status==="published").length??0} published</p>}</div>
             {post ? (
               <button
                 disabled={busy}
