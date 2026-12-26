@@ -69,7 +69,7 @@ Keep the first three directional. Store a general association once and show it o
 
 ## Storage and privacy
 
-The single-owner implementation uses the authenticated Admin server and one encrypted R2 object per environment. It uses the existing R2 configuration and derives an encryption key from `PERSONALHQ_DATA_KEY`. Keep the original key available for recovery. Changing it without re-encryption makes saved inventory unreadable. Conditional writes protect against stale versions. No database migration is needed.
+The authenticated Admin server stores each environment's encrypted inventory in Supabase `admin_documents`. Keep `PERSONALHQ_DATA_KEY` available for recovery. Changing it without re-encryption makes saved inventory unreadable. Conditional writes protect against stale versions.
 
 | Collection | Stored fields |
 | --- | --- |

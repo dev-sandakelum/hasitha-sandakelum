@@ -89,9 +89,8 @@ export async function POST(req:NextRequest){
       cipher.setAuthTag(buf.subarray(12,28));
       return JSON.parse(Buffer.concat([cipher.update(buf.subarray(28)),cipher.final()]).toString());
     };
-    let store;
     try{
-      store=await openSources();
+      const store=await openSources();
       // Bind an existing TECMIS source once, preserving its URL, toggle and cached notices.
       const rows=store.rows;
       if(!rows.some(row=>unpack(row).builtin==="tecmis")&&process.env.TECMIS_ACCESS_LINK){
@@ -171,7 +170,7 @@ export async function POST(req:NextRequest){
       const result=reply({sources:[],warning:message});
       result.cookies.set("phq-api",cookie,{httpOnly:true,sameSite:"strict",secure:req.nextUrl.protocol==="https:",path:"/api",expires:new Date(Number(expiry))});
       return result;
-    }finally{store?.close()}
+    }
   }catch(e){
     if(e instanceof InputError)return reply({error:e.message},/changed elsewhere|Sources changed/.test(e.message)?409:/unavailable|no longer available/.test(e.message)?404:400);
     return reply({error:"The request could not be completed."},500);
