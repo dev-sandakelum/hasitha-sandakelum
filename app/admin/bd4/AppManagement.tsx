@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Search, ChevronRight } from "lucide-react";
 import s from "./bd4.module.css";
+import {adminJson} from "../errors/issues";
 import Posts from "./Posts";
 
 type Student = {
@@ -75,13 +76,12 @@ function Birthdays() {
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch("/admin/bd4", {
+        const students = await adminJson("/admin/bd4", {
           method: "POST",
           headers: { "X-PersonalHQ": "1" },
           signal: controller.signal,
-        });
-        if (!response.ok) throw new Error();
-        setStudents(await response.json());
+        },{area:"BD4",operation:"Load birthdays",retry:()=>retry(n=>n+1),valid:Array.isArray});
+        if(!controller.signal.aborted){setStudents(students);setError("")}
       } catch {
         if (!controller.signal.aborted) setError("Couldn’t load birthdays.");
       }

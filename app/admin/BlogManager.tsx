@@ -9,21 +9,14 @@ import Article from "../blogs/Article";
 import type { Post } from "../blogs/store";
 import s from "../blogs/blog.module.css";
 import admin from "./admin.module.css";
+import {adminJson,report} from "./errors/issues";
 
-async function api<T>(action: string, post?: Partial<Post>): Promise<T> {
-  const res = await fetch("/admin/sources", {
+async function api<T>(action: string, post?: Partial<Post>,retry?:()=>void): Promise<T> {
+  return adminJson("/admin/sources", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-PersonalHQ": "1" },
     body: JSON.stringify({ action: "blog-" + action, post }),
-  });
-  const data = await res.json();
-  if (!res.ok || data.error)
-    throw Error(
-      res.status === 401
-        ? "Sign in through Settings to manage posts."
-        : data.error || "Request failed.",
-    );
-  return data;
+  },{area:"Blogs",operation:action,write:action==="save",retry,valid:action==="list"?Array.isArray:v=>typeof v.id==="string"});
 }
 const views = { Details: FileText, Editor: PenLine, Preview: Eye };
 type View = keyof typeof views;
@@ -43,9 +36,11 @@ export default function BlogManager() {
   const [busy, wait] = useState(false);
   const [dirty, change] = useState(false);
   useEffect(() => {
-    api<Post[]>("list")
-      .then(list)
+    function load(){api<Post[]>("list",undefined,load)
+      .then(rows=>{list(rows);notify("")})
       .catch((e) => notify(e.message));
+    }
+    load();
   }, []);
   async function run(task: () => Promise<void>) {
     wait(true);
@@ -86,10 +81,12 @@ export default function BlogManager() {
     void run(async () => {
       // List rows omit the body and cover. Never save a partial article.
       const full = fromList ? await api<Post>("read", { id: data.id }) : data;
-      if (full.updated_at !== data.updated_at)
+      if (full.updated_at !== data.updated_at){
+        report({area:"Blogs",operation:"Change visibility"},"ADM-DATA-001");
         throw Error(
           "This post changed elsewhere. Reload before changing visibility.",
         );
+      }
       const saved = await api<Post>("save", { ...full, status });
       if (!fromList) edit(saved);
       change(false);

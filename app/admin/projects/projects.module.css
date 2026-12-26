@@ -1,0 +1,16 @@
+.manager header,.manager article,.manager fieldset>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.manager header,.manager article{padding-bottom:18px;border-bottom:1px solid var(--line)}
+.manager article,.manager form{margin-top:18px}
+.manager header div,.manager article div{flex:1 1 180px;overflow-wrap:anywhere}
+.manager p{color:var(--muted);margin-top:5px;font-size:13px}
+.manager img{border-radius:9px;object-fit:cover;border:1px solid var(--line)}
+.manager fieldset{display:grid;gap:15px;max-width:660px}
+.manager legend{font-weight:600;margin-bottom:14px}
+.manager label{font-size:14px}
+.manager label :is(input:not([type=checkbox]),textarea){display:block;width:100%;margin-top:5px}
+.manager button.primary{background:#232831;color:white}
+.manager button.primary:hover{background:#35435a}
+.manager button:disabled{opacity:.55}
+.manager [role=alert],.manager article button:last-child{color:#b42336}
+.compare{margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:12px;background:#f7f9fd;overflow-wrap:anywhere}
+.compare button{margin-top:12px}

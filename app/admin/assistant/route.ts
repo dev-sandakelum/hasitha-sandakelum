@@ -61,7 +61,11 @@ export async function POST(req: NextRequest) {
   catch { return fail("Invalid conversation. Start a new chat."); }
   const now = Date.now();
   recent = recent.filter(time=>time>now-60000);
-  if (recent.length >= 15) return fail("Please wait a minute before asking again.",429);
+  if (recent.length >= 15) {
+    const response=fail("Please wait a minute before asking again.",429);
+    response.headers.set("Retry-After",String(Math.ceil((recent[0]+60000-now)/1000)));
+    return response;
+  }
   recent.push(now);
   let image;
   if (file !== null && file !== undefined) {

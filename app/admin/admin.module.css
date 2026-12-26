@@ -252,6 +252,7 @@
 .shell .login{background:white}
 .loginCard{border-radius:14px;box-shadow:0 6px 25px #18213409}
 @media(max-height:730px){
+  .shell .sidebar strong{margin-bottom:10px}
   .shell .sidebar small{margin-block:8px 2px}
   .shell .sidebar :is(button,a){padding-block:clamp(3px,calc(5dvh - 26.5px),8px)}
   .shell .sidebar>button:last-child{padding-block:6px}

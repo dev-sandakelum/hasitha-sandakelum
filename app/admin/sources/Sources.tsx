@@ -5,12 +5,16 @@ import {useSyncExternalStore,useMemo,useCallback,useEffect,useState,useRef} from
 import Markdown from "react-markdown";
 import {initial,type Config,type Notice,type Source} from "./model";
 import s from "../admin.module.css";
+import {adminJson,report as showIssue,recovered,type Context} from "../errors/issues";
 
-async function call(action:string,data:object={}){
-  const response=await fetch("/admin/sources",{method:"POST",headers:{"Content-Type":"application/json","X-PersonalHQ":"1"},body:JSON.stringify({action,...data})});
-  const result=await response.json();
-  if(response.status===401&&action!=="login")return null;
-  if(!response.ok)throw Error(result.error||"Request failed");
+async function call(action:string,data:object={},options:{anonymous?:boolean;current?:()=>boolean;retry?:()=>void;background?:boolean;techmis?:boolean}={}){
+  const {techmis,...rest}=options;
+  const ctx:Context={area:action==="login"?"Sign-in":techmis?"Techmis":"Sources",operation:action,
+    write:!["list","refresh","test","login"].includes(action),...rest};
+  const result=await adminJson("/admin/sources",{method:"POST",headers:{"Content-Type":"application/json","X-PersonalHQ":"1"},body:JSON.stringify({action,...data})},
+    {...ctx,...rest,valid:v=>action==="test"?Array.isArray(v.preview):["login","logout"].includes(action)?v.ok===true:Array.isArray(v.sources)});
+  if(result?.warning)showIssue({area:"Settings",operation:"Load sources",background:true},"ADM-SVC-001",200);
+  else if(result?.sources)recovered({area:"Settings",operation:"Load sources"});
   return result;
 }
 
@@ -124,13 +128,19 @@ export function useSources(){
   const [error,report]=useState("");
   const [working,busy]=useState<string[]>([]);
   const revision=useRef(0);
+  const signedIn=useRef(false);
+  const techmisId=useRef("");
   const writes=useRef(Promise.resolve());
-  const run=useCallback(async function requestSources(action:string,id="",value=""):Promise<void>{
+  const run=useCallback(async function requestSources(action:string,id="",value="",background=false):Promise<void>{
     const version=++revision.current;
     report("");busy(old=>[...old,id]);
     try{
       const send=()=>call(action,{id,...(action==="login"?{password:value}:
-        action==="read"||action==="unread"?{noticeId:value}:{name:value})});
+        action==="read"||action==="unread"?{noticeId:value}:{name:value})},{
+          anonymous:action==="list"&&!signedIn.current,background:background||action==="list",
+          techmis:!!id&&id===techmisId.current,current:()=>action!=="list"||version===revision.current,
+          retry:["list","refresh"].includes(action)?()=>void requestSources(action,id):undefined
+        });
       const queued=["refresh","read","unread"].includes(action);
       const result=queued?writes.current.then(send):send();
       if(queued)writes.current=result.then(()=>{},()=>{});
@@ -139,9 +149,18 @@ export function useSources(){
         if(action!=="list"&&action!=="logout")await requestSources("list");
         return;
       }
-      if(!response||action==="logout"){set(null);return}
+      if(!response||action==="logout"){signedIn.current=false;set(null);return}
+      signedIn.current=true;
       if(action==="login")return requestSources("list");
-      set(response.sources);
+      if(response.warning&&action==="list")set(old=>old??response.sources);
+      else set(response.sources);
+      techmisId.current=response.sources.find((x:Source)=>x.builtin==="tecmis")?.id??"";
+      if(action==="refresh"){
+        const source=response.sources.find((x:Source)=>x.id===id);
+        const ctx:Context={area:source?.builtin?"Techmis":"Sources",operation:"Update notices",background,retry:()=>void requestSources("refresh",id)};
+        if(source?.error)showIssue(ctx,"ADM-SVC-001",200);
+        else recovered(ctx);
+      }
       if(response.warning)report(response.warning);
       if(action==="enable"&&!response.sources.find((s:Source)=>s.id===id)?.builtin)return requestSources("refresh",id);
     }catch(e){report((e as Error).message)}
@@ -163,7 +182,7 @@ export function useSources(){
     function poll(){
       if(document.hidden||Date.now()-last<60000)return;
       last=Date.now();
-      void run("refresh",feedId);
+      void run("refresh",feedId,"",true);
     }
     const timer=window.setInterval(poll,60000);
     const start=window.setTimeout(poll,0);

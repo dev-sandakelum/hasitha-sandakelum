@@ -38,7 +38,7 @@ export async function decodeUpload(req: NextRequest | File) {
     const image = sharp(input, { limitInputPixels: 40000000 });
     const { format } = await image.metadata();
     if (!["jpeg", "png", "webp"].includes(format))
-      return fail("Choose a JPEG, PNG or WebP image.");
+      return fail("Choose a JPEG, PNG or WebP image.",415);
     bytes = await image
       .rotate()
       .resize({
@@ -52,7 +52,7 @@ export async function decodeUpload(req: NextRequest | File) {
     if (bytes.length > maxBytes) return fail("Try a smaller image.", 413);
   } catch {
     return fail(
-      "Could not read this image. Try a different JPEG, PNG or WebP.",
+      "Could not read this image. Try a different JPEG, PNG or WebP.",415,
     );
   }
 

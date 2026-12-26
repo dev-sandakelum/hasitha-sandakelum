@@ -3,14 +3,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { FileText, Upload, Trash2, Download, LockKeyhole } from "lucide-react";
 import s from "./admin.module.css";
+import {adminJson,AdminFailure,report} from "./errors/issues";
 
 type Status = {exists:boolean;updated?:string|null};
-async function call(method:string, body?:FormData):Promise<Status> {
-  const res = await fetch("/admin/cv", {method,body,headers:{"x-personalhq":"1"},cache:"no-store"});
-  if (res.status === 401) throw new Error("Sign in required");
-  const data = await res.json().catch(()=>({error:"Request failed. Please retry."}));
-  if (!res.ok) throw new Error(data.error || "Request failed. Please retry.");
-  return data;
+async function call(method:string, body?:FormData,refresh?:()=>void):Promise<Status> {
+  const read=method==="GET";
+  return adminJson("/admin/cv", {method,body,headers:{"x-personalhq":"1"},cache:"no-store"},
+    {area:"CV",operation:read?"Load":method==="POST"?"Upload":"Remove",write:!read,
+      retry:read?refresh:undefined,review:read?undefined:refresh,valid:v=>read?typeof v.exists==="boolean":v.ok===true});
 }
 
 export default function CvManager() {
@@ -26,7 +26,7 @@ export default function CvManager() {
   const preview = (!locked && draftUrl) || "/cv?preview&v="+revision;
   useEffect(() => {
     let active = true;
-    call("GET").then(data=>{if(active)setStatus(data)}).catch(e=>{if(active)setError(e.message)});
+    call("GET",undefined,()=>setRevision(n=>n+1)).then(data=>{if(active){setStatus(data);setError("")}}).catch(e=>{if(active)setError(e instanceof AdminFailure&&e.code==="ADM-AUTH-001"?"Sign in required":e.message)});
     return ()=>{active=false};
   },[revision]);
   async function upload(event:FormEvent<HTMLFormElement>) {
@@ -34,14 +34,14 @@ export default function CvManager() {
     const form = event.currentTarget;
     setBusy(true);setError("");setMessage("");
     try {
-      await call("POST",new FormData(form));
+      await call("POST",new FormData(form),()=>setRevision(n=>n+1));
       form.reset();setFile(null);setDraftUrl("");setMessage("CV uploaded successfully.");setStatus({exists:true});setRevision(value=>value+1);
     } catch(e) {setError((e as Error).message)} finally {setBusy(false)}
   }
   async function remove() {
     if (!confirm("Remove the uploaded CV? The original portfolio CV will be used.")) return;
     setBusy(true);setError("");setMessage("");
-    try {await call("DELETE");setMessage("Uploaded CV removed.");setStatus({exists:false});setRevision(value=>value+1)}
+    try {await call("DELETE",undefined,()=>setRevision(n=>n+1));setMessage("Uploaded CV removed.");setStatus({exists:false});setRevision(value=>value+1)}
     catch(e){setError((e as Error).message)} finally{setBusy(false)}
   }
   return <section className={s.cvPage}>
@@ -64,6 +64,7 @@ export default function CvManager() {
           const selected=event.target.files?.[0]??null;
           setFile(selected);setMessage("");
           const valid=selected && selected.size>0 && selected.size<=5242880 && /\.pdf$/i.test(selected.name) && selected.type==="application/pdf";
+          if(selected&&!valid)report({area:"CV",operation:"Choose PDF"},selected.size>5242880?"ADM-FILE-001":"ADM-FILE-002");
           setDraftUrl(valid ? URL.createObjectURL(selected) : "");
           setError(selected && !valid?"Choose a valid PDF up to 5 MB.":"");
         }}/>

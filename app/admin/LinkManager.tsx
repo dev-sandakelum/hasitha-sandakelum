@@ -12,23 +12,17 @@ import {
 } from "../site-links/model";
 import admin from "./admin.module.css";
 import s from "./links.module.css";
+import {adminJson} from "./errors/issues";
 
-async function request(config?: LinkSettings) {
-  const res = await fetch("/admin/sources", {
+async function request(config?: LinkSettings,retry?:()=>void):Promise<LinkSettings> {
+  return adminJson("/admin/sources", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-PersonalHQ": "1" },
     body: JSON.stringify({
       action: config ? "links-save" : "links-list",
       config,
     }),
-  });
-  if (res.status === 401)
-    throw Error("Sign in through Settings to manage links.");
-  if (!res.ok)
-    throw Error(
-      "Could not " + (config ? "save" : "load") + " links. Please retry.",
-    );
-  return (await res.json()) as LinkSettings;
+  },{area:"Links",operation:config?"Save":"Load",write:!!config,retry,valid:v=>keys.every(k=>typeof v[k]==="string")});
 }
 const groups: Record<string, Key[]> = {
   "Profiles and email": ["github", "linkedin", "youtube", "whatsapp", "x", "instagram", "threads", "email"],
@@ -51,9 +45,11 @@ export default function LinkManager() {
   const [busy, wait] = useState(false);
   const [dirty, mark] = useState(false);
   useEffect(() => {
-    request()
-      .then(set)
+    function load(){request(undefined,load)
+      .then(value=>{set(value);report("")})
       .catch((e) => report(e.message));
+    }
+    load();
   }, []);
   if (!links)
     return (

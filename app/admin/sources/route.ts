@@ -58,7 +58,14 @@ export async function POST(req:NextRequest){
       if(!config)return reply({error:"Missing destinations."},400);
       return reply(await siteLinks(config));
     }
-    if(typeof action==="string"&&action.startsWith("blog-"))return reply(await managePosts(action,post));
+    if(typeof action==="string"&&action.startsWith("blog-")){
+      const result=await managePosts(action,post);
+      if(result&&"error" in result){
+        const message=String(result.error);
+        return reply(result,message.includes("changed elsewhere")?409:message.includes("unavailable")?404:message.includes("confirm the save")?502:400);
+      }
+      return reply(result);
+    }
     if(typeof action==="string"&&action.startsWith("feedback-"))return reply(await manageFeedback(action,id,before,closed,form,archived,responseId));
     if(action==="tasks-list")return reply(await request<Task[]>("admin_tasks?select=*&order=id"));
     if(["tasks-save","tasks-import","tasks-delete"].includes(action)){
@@ -165,7 +172,10 @@ export async function POST(req:NextRequest){
       result.cookies.set("phq-api",cookie,{httpOnly:true,sameSite:"strict",secure:req.nextUrl.protocol==="https:",path:"/api",expires:new Date(Number(expiry))});
       return result;
     }finally{store?.close()}
-  }catch(e){return reply({error:e instanceof InputError?e.message:"Request failed. Check the connection and retry."},400)}
+  }catch(e){
+    if(e instanceof InputError)return reply({error:e.message},/changed elsewhere|Sources changed/.test(e.message)?409:/unavailable|no longer available/.test(e.message)?404:400);
+    return reply({error:"The request could not be completed."},500);
+  }
 }
 
 

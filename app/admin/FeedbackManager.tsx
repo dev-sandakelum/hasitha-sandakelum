@@ -10,16 +10,30 @@ import FeedbackEditor,{type View} from "./FeedbackEditor";
 import type {Answer,Saved} from "../feedback/model";
 import type {summarize} from "../feedback/analytics";
 import styles from "./analytics.module.css";
+import {adminJson} from "./errors/issues";
 import {OptionImage} from "../feedback/BirthdayForm";
 
 type FormInfo={id:string;title:string;closed:boolean;count:number;archivedCount:number;published:boolean;changed:boolean};
 type Submission={id:number;rating:number|null;message:string;received_at:string;answers?:Answer[];form_version:number|null};
 
-async function request(action:string,fields:object={},signal?:AbortSignal){
-  const res=await fetch("/admin/sources",{method:"POST",signal,headers:{"Content-Type":"application/json","x-personalhq":"1"},body:JSON.stringify({action,...fields})});
-  if(res.status===401)throw Error("Sign in through Settings to manage feedback.");
-  if(!res.ok)throw Error((await res.json().catch(()=>null))?.error||"Could not load or save feedback. Please retry.");
-  return res.json();
+async function request(action:string,fields:object={},signal?:AbortSignal,recover?:()=>void){
+  const operation=action.slice("feedback-".length);
+  const write=!["list","responses","analytics","edit"].includes(operation);
+  return adminJson("/admin/sources",{method:"POST",signal,headers:{"Content-Type":"application/json","x-personalhq":"1"},body:JSON.stringify({action,...fields})},{
+    area:"Feedback",operation,write,background:operation==="analytics",
+    retry:write?undefined:recover,review:write?recover:undefined,
+    valid:v=>{
+      switch(operation){
+        case "list": return Array.isArray(v.forms);
+        case "responses": return Array.isArray(v.rows);
+        case "analytics": return Array.isArray(v.questions);
+        case "archive": return typeof v.archived==="boolean";
+        case "delete": return typeof v.deleted==="number";
+        case "state": return typeof v.closed==="boolean";
+        default: return !!v.draft;
+      }
+    }
+  });
 }
 
 function subscribeConnection(change:()=>void){
@@ -82,7 +96,7 @@ function Analytics({id,onCount}:{id:string;onCount:(count:number)=>void}){
       window.clearTimeout(timer);
       pending=true;
       try{
-        const result=await request("feedback-analytics",{id},controller.signal);
+        const result=await request("feedback-analytics",{id},controller.signal,update);
         if(controller.signal.aborted)return;
         setData(result);
         onCount(result.count);
@@ -146,7 +160,7 @@ function Responses({form,refresh,revision,onCount}:{form:FormInfo;refresh:()=>vo
     setMoving(true);
     setMessage("");
     try{
-      await request("feedback-archive",{id:form.id,responseId,archived:!archived});
+      await request("feedback-archive",{id:form.id,responseId,archived:!archived},undefined,refresh);
       setMessage("Response #"+responseId+(archived?" restored.":" archived."));
       refresh();
     }catch{
@@ -158,7 +172,7 @@ function Responses({form,refresh,revision,onCount}:{form:FormInfo;refresh:()=>vo
     setMoving(true);
     setMessage("");
     try{
-      await request("feedback-delete",{id:form.id,responseId});
+      await request("feedback-delete",{id:form.id,responseId},undefined,refresh);
       setMessage("Response #"+responseId+" deleted.");
       refresh();
     }catch{
@@ -186,7 +200,7 @@ function ResponseList({id,archived,move,remove,moving}:{id:string;archived:boole
   const [page,load]=useState<{before?:number}>({});
   useEffect(()=>{
     const controller=new AbortController();
-    request("feedback-responses",{id,archived,...page},controller.signal).then(result=>{
+    request("feedback-responses",{id,archived,...page},controller.signal,()=>{report("");wait(true);load({...page})}).then(result=>{
       if(controller.signal.aborted)return;
       setRows(old=>page.before?[...old,...result.rows]:result.rows);setMore(result.more);
     }).catch(e=>{if(!controller.signal.aborted)report(e.message)}).finally(()=>{if(!controller.signal.aborted)wait(false)});
@@ -235,7 +249,7 @@ export default function FeedbackManager({responseForm}:{responseForm:string}){
   },[]);
   useEffect(()=>{
     const controller=new AbortController();
-    request("feedback-list",{},controller.signal).then(data=>{if(!controller.signal.aborted)setForms(data.forms)}).catch(e=>{if(!controller.signal.aborted)report(e.message)});
+    request("feedback-list",{},controller.signal,()=>{report("");reload(v=>v+1)}).then(data=>{if(!controller.signal.aborted)setForms(data.forms)}).catch(e=>{if(!controller.signal.aborted)report(e.message)});
     return ()=>controller.abort();
   },[revision]);
   async function toggle(form:FormInfo){

@@ -2,7 +2,7 @@
 import LinkLogo from "../LinkLogo";
 import { PageLoader } from "../FlowLoader";
 import HeroIntro from "./HeroIntro";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import {
   Download,
@@ -14,7 +14,6 @@ import {
   Code2,
   Layers,
   GraduationCap,
-  Plus,
   Atom,
   Cloud,
   Hexagon,
@@ -87,7 +86,8 @@ function Title({
     </div>
   );
 }
-export default function Portfolio({ children, memories }: {
+export default function Portfolio({ children, memories, projects }: {
+  projects: React.ReactNode;
   children: React.ReactNode;
   memories: React.ReactNode;
 }) {
@@ -100,13 +100,10 @@ export default function Portfolio({ children, memories }: {
       document.getElementById("contact")?.scrollIntoView();
   }, [hasContact]);
   const [menu, setMenu] = useState(false),
-    [filter, setFilter] = useState("All"),
-    [detail, setDetail] = useState("");
+    [filter, setFilter] = useState("All");
   const [active, setActive] = useState("Home");
   const [clock, setClock] = useState("UTC+5:30");
   const [year, setYear] = useState("");
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [sample, setSample] = useState(0);
   useEffect(() => {
     const update = () =>
       setActive(
@@ -406,57 +403,7 @@ export default function Portfolio({ children, memories }: {
             <Title small="My work">
               Featured <em>projects.</em>
             </Title>
-            <div className={s.projects}>
-              {[
-                [
-                  "Chassé Studio",
-                  "Next.js · React · Java",
-                  "Write slides in React, preview them as you work, and use your phone as a remote over Wi-Fi.",
-                ],
-                [
-                  "NexEra",
-                  "Next.js · TypeScript · Firebase",
-                  "A study space where university students can read notes, open PDFs, and test themselves with quizzes.",
-                ],
-              ].map(([name, stack, description], i) => (
-                <article key={name} className={s.project}>
-                  <div className={s.projectVisual} data-kind={i}>
-                    {i === 0 ? (
-                      <Image
-                        src={base + "chasse-window.png"}
-                        alt="Chassé Studio editing a Next.js routing slide"
-                        width={1042}
-                        height={596}
-                        sizes="(max-width: 800px) 100vw, 50vw"
-                      />
-                    ) : (
-                      <Image
-                        src={base + "nexera.jpg"}
-                        alt="NexEra GitHub repository by dev-sandakelum"
-                        width={1200}
-                        height={600}
-                        sizes="(max-width: 800px) 100vw, 50vw"
-                      />
-                    )}
-                  </div>
-                  <div className={s.projectInfo}>
-                    <span>{stack}</span>
-                    <h3>{name}</h3>
-                    <p>{description}</p>
-                    <button
-                      aria-label={"View " + name}
-                      onClick={() => {
-                        setDetail(name);
-                        setSample(0);
-                        dialog.current?.showModal();
-                      }}
-                    >
-                      <Plus size={19} />
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
+            {projects}
           </div>
         </section>
         <section id="journey" className={s.section}>
@@ -552,62 +499,6 @@ export default function Portfolio({ children, memories }: {
           ) : null}
         </div>
       </footer>
-      <dialog
-        ref={dialog}
-        className={s.dialog}
-        data-studio={detail === "Chassé Studio"}
-        aria-label={detail}
-        onClick={(e) => {
-          if (e.target === dialog.current) dialog.current.close();
-        }}
-      >
-        <div>
-          <button onClick={() => dialog.current?.close()} aria-label="Close">
-            <X />
-          </button>
-          <span>Featured project</span>
-          <h2>{detail}</h2>
-          <p>
-            {detail === "Chassé Studio"
-              ? "A presentation editor built with Next.js, React, and a Windows app. Your phone works as a remote."
-              : "A learning platform for notes, PDFs, quizzes, and progress tracking."}
-          </p>
-          {detail === "Chassé Studio" ? (
-            <Image
-              src={base + "chasse-editor.png"}
-              alt="Chassé Studio slide editor showing static routes, dynamic routes and route groups"
-              width={1603}
-              height={906}
-              sizes="(max-width: 1100px) 92vw, 1000px"
-            />
-          ) : (
-            <>
-              <h3>
-                Which data structure works on a first-in, first-out basis?
-              </h3>
-              {["Stack", "Queue", "Tree"].map((name, i) => (
-                <button
-                  key={name}
-                  aria-pressed={sample === i + 1}
-                  onClick={() => setSample(i + 1)}
-                >
-                  {name}
-                </button>
-              ))}
-              <p role="status">
-                {
-                  [
-                    "",
-                    "Try again. Stacks remove the newest item first.",
-                    "Correct! Queues remove the oldest item first.",
-                    "Try again. Trees organize items into branches.",
-                  ][sample]
-                }
-              </p>
-            </>
-          )}
-        </div>
-      </dialog>
     </div>
   );
 }

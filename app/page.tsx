@@ -1,4 +1,6 @@
 import Portfolio from "@/components/Portfolio";
+import ProjectCards from "@/components/Portfolio/ProjectCards";
+import {projects} from "./admin/projects/store";
 import { Suspense } from "react";
 import { io } from "next/cache";
 import { latestPreviews } from "./blogs/store";
@@ -71,6 +73,14 @@ async function Memories() {
   return photos.length ? <SpeakerMemories photos={photos} /> : null;
 }
 
+async function FeaturedProjects(){
+  await io();
+  const data=await projects().catch(()=>null);
+  if(!data)return <p>Projects are temporarily unavailable.</p>;
+  const items=data.items.filter(p=>p.visible);
+  return items.length?<ProjectCards items={items}/>:<p>No featured projects yet.</p>;
+}
+
 export default function PortfolioPage() {
   return (
     <>
@@ -78,6 +88,7 @@ export default function PortfolioPage() {
         <Profile />
       </Suspense>
       <Portfolio
+        projects={<Suspense fallback={null}><FeaturedProjects/></Suspense>}
         memories={
           <Suspense fallback={null}>
             <Memories />

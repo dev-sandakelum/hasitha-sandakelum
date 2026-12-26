@@ -30,10 +30,10 @@ export async function POST(req: NextRequest) {
   try {
     const file = (await req.formData()).get("file");
     if (!(file instanceof File) || file.size === 0 || file.size > 5 * 1024 * 1024 || !file.name.toLowerCase().endsWith(".pdf") || file.type !== "application/pdf")
-      return NextResponse.json({error:"Choose a PDF of up to 5 MB."}, {status:400});
+      return NextResponse.json({error:"Choose a PDF of up to 5 MB."}, {status:file instanceof File&&file.size>5242880?413:415});
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-")
-      return NextResponse.json({error:"This file is not a valid PDF."}, {status:400});
+      return NextResponse.json({error:"This file is not a valid PDF."}, {status:415});
     const {url,headers} = storage();
     const response = await fetch(url, {method:"POST", headers:{...headers,"Content-Type":"application/pdf","x-upsert":"true","Cache-Control":"no-cache"}, body:bytes});
     if (!response.ok) throw new Error();

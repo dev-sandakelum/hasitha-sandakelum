@@ -8,6 +8,7 @@ import {iso,pretty,type Task} from "../tasks";
 import {maxBytes} from "../../blogs/images";
 import {fields,historyLimit,type Change,type Message,type Reply} from "./model";
 import s from "./assistant.module.css";
+import {adminJson,report as showIssue} from "../errors/issues";
 
 const modes=[
   ["ask",Hand,"Ask before every task change"],
@@ -37,6 +38,7 @@ export default function Assistant({saved}:{saved:(change:Change)=>void}){
   useEffect(()=>{
     if(!open||editing)return;
     function dismiss(event:PointerEvent){
+      if(event.target instanceof Element&&event.target.closest("dialog"))return;
       if(dock.current&&!event.composedPath().includes(dock.current))show(false);
     }
     document.addEventListener("pointerdown",dismiss,true);
@@ -54,6 +56,7 @@ export default function Assistant({saved}:{saved:(change:Change)=>void}){
   },[messages,open,error,busy]);
   function choose(value?:File){
     if(value&&(value.size>maxBytes||!/^image\/(png|jpeg|webp)$/.test(value.type))){
+      showIssue({area:"Assistant",operation:"Choose image"},value.size>maxBytes?"ADM-FILE-001":"ADM-FILE-002");
       report("Choose a JPEG, PNG or WebP up to 4 MB.");react("error");return;
     }
     attach(value);report("");react("idle");
@@ -72,14 +75,12 @@ export default function Assistant({saved}:{saved:(change:Change)=>void}){
       }))));
       if(image)form.set("image",image);
       async function request(change?:Change){
-        const response=await fetch("/admin/assistant",{
+        return adminJson("/admin/assistant",{
           method:"POST",signal:controller.signal,
           headers:{"X-PersonalHQ":"1",...(change?{"Content-Type":"application/json"}:{})},
           body:change?JSON.stringify(change):form,
-        });
-        const result=await response.json();
-        if(!response.ok)throw Error(result.error||"Please retry.");
-        return result;
+        },{area:"Assistant",operation:change?"Save task":"Plan tasks",write:!!change,
+          valid:v=>change?v.saved===true:Array.isArray(v.changes)&&Array.isArray(v.matches)&&typeof v.message==="string"});
       }
       async function save(change:Change){
         await request(change);

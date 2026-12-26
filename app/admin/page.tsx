@@ -1,10 +1,15 @@
 "use client";
 
 import { useEffect,useState } from "react";
+import {adminJson,AdminFailure,report} from "./errors/issues";
 import FeedbackManager from "./FeedbackManager";
 import LinkManager from "./LinkManager";
 import BlogManager from "./BlogManager";
 import MemoryManager from "./memories/MemoryManager";
+import ProjectManager from "./projects/ProjectManager";
+import Accounts from "./accounts/Accounts";
+import {Network} from "lucide-react";
+import {FolderKanban} from "lucide-react";
 import CvManager from "./CvManager";
 import AppManagement, { apps } from "./bd4/AppManagement";
 import { LayoutGrid, Menu, X, ArrowUpRight, ChevronDown } from "lucide-react";
@@ -20,6 +25,7 @@ const key="personalhq.tasks.v1";
 const managers = [
   { name: "Feedback", icon: MessageSquare, page: FeedbackManager },
   { name: "Blogs", icon: BookOpen, page: BlogManager },
+  { name: "Projects", icon: FolderKanban, page: ProjectManager },
   { name: "Memories", icon: Images, page: MemoryManager },
   { name: "Links", icon: Link2, page: LinkManager },
   { name: "CV", icon: FileText, page: CvManager },
@@ -27,10 +33,10 @@ const managers = [
 const sections = ["Home", ...managers.map(item => item.name), "Settings"];
 const sectionHash=(name:string)=>name.toLowerCase();
 const read=():Task[]=>JSON.parse(localStorage.getItem(key)??"[]");
-async function taskRequest(action:string,data:object={}){
-  const response=await fetch("/admin/sources",{method:"POST",headers:{"Content-Type":"application/json","X-PersonalHQ":"1"},body:JSON.stringify({action,...data})});
-  if(!response.ok)throw Error("Task request failed");
-  return response.json();
+async function taskRequest(action:string,data:object={},retry?:()=>void){
+  const read=action==="tasks-list";
+  return adminJson("/admin/sources",{method:"POST",headers:{"Content-Type":"application/json","X-PersonalHQ":"1"},body:JSON.stringify({action,...data})},
+    {area:"To-do",operation:action.slice(6),background:read,write:!read,retry,valid:read?Array.isArray:v=>v.ok===true});
 }
 export default function AdminPage(){
   const sources=useSources();
@@ -74,9 +80,12 @@ function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
       try{
         for(const task of read())await taskRequest("tasks-import",{id:task.id,task});
         localStorage.removeItem(key);
-        const rows=await taskRequest("tasks-list");
+        const rows=await taskRequest("tasks-list",{},refresh);
         if(active){setTasks(rows);setOffline(false)}
-      }catch{if(active){setTasks([]);setOffline(true)}}
+      }catch(e){if(active){
+        if(!(e instanceof AdminFailure))report({area:"To-do",operation:"Local tasks",background:true},"ADM-UNK-001");
+        setOffline(true);
+      }}
     }
     function route(){
       const hash=location.hash.slice(1);
@@ -86,6 +95,9 @@ function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
       }
       const responses=hash.match(/^feedback\/([\w-]+)\/responses$/);
       setResponseForm(responses?.[1]??"");
+      if(/^accounts(?:\/settings|\/group\/[\w-]+)?$/.test(hash)){
+        setExpanded(false);setView(hash);return;
+      }
       if(hash==="apps"||apps.some(a=>a.path===hash)){
         setExpanded(true);setView(hash);return;
       }
@@ -103,6 +115,7 @@ function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
   const sourceId=view.startsWith("source/")?view.slice(7):"";
   const settings=view==="Settings";
   const home=view==="Home";
+  const accounts=view.startsWith("accounts");
   const inApps=view==="apps"||view.startsWith("apps/");
   const Manager = managers.find(item => item.name === view)?.page;
   const pending=tasks.filter(t=>t.status==="Pending");
@@ -131,7 +144,7 @@ function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
   async function write(id:string,task?:Task){
     try{
       await taskRequest(task?"tasks-save":"tasks-delete",{id,task});
-      setTasks(await taskRequest("tasks-list"));retry(undefined);
+      setTasks(old=>task?[task,...old.filter(t=>t.id!==id)]:old.filter(t=>t.id!==id));retry(undefined);
       if(draft!==undefined&&task){edit(undefined);open(task)}
       if(!task)select("");
     }catch{retry({id,task})}
@@ -139,7 +152,7 @@ function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
   function toggle(t:Task){
     write(t.id,{...t,status:t.status==="Pending"?"Completed":"Pending"});
   }
-  const error=failed?"Could not save changes. Check your connection and retry.":"";
+  const error=failed?"Check the saved task before trying again.":"";
   return <div className={s.shell}>
     <div className={s.mobileBar}><button aria-label="Toggle navigation" aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button> PersonalHQ</div>
     <aside className={s.sidebar} data-open={menu} onClick={event=>{if((event.target as Element).closest("button,a"))setMenu(false)}}>
@@ -147,7 +160,8 @@ function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
       <a className={s.profile} href="/" target="_blank" rel="noopener noreferrer"><Image src="/flow-portrait.png" width={24} height={24} alt=""/>Hasitha Sandakelum<ArrowUpRight/></a>
       <small>Workspace</small>
       <button aria-pressed={home} onClick={()=>navigate("Home")}><House/>Home <span>{pending.length}</span></button>
-      <button aria-pressed={!inApps&&!home&&!settings&&!sourceId&&!Manager} onClick={()=>navigate("All Tasks")}><ClipboardCheck/>To-do</button>
+      <button aria-pressed={!accounts&&!inApps&&!home&&!settings&&!sourceId&&!Manager} onClick={()=>navigate("All Tasks")}><ClipboardCheck/>To-do</button>
+      <a href="#accounts" aria-current={accounts?"page":undefined}><Network/>Accounts</a>
       <small>Portfolio</small>
       {managers.map(({ name, icon: Icon }) => (
         <button key={name} aria-pressed={view === name} onClick={() => navigate(name)}><Icon/>{name}</button>
@@ -163,9 +177,9 @@ function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
       {sources.list?.filter(x=>x.enabled).map(x=><a key={x.id} href={"#source/"+x.id} aria-current={sourceId===x.id?"page":undefined}><Rss/>{x.name}{x.builtin==="tecmis"&&<InboxCount items={x.items}/>}</a>)}
       <button aria-pressed={settings} onClick={()=>navigate("Settings")}><Settings/>Settings</button>
     </aside>
-    <main>{inApps?<AppManagement key={view} path={view}/>:Manager?<Manager responseForm={responseForm}/>:sourceId?<Sources key={sourceId} state={sources} sourceId={sourceId}/>:settings?<><header><div><h1>Settings</h1><p>Workspace access and REST APIs</p></div></header><Sources state={sources} settings/></>:<>
+    <main>{accounts?<Accounts view={view}/>:inApps?<AppManagement key={view} path={view}/>:Manager?<Manager responseForm={responseForm}/>:sourceId?<Sources key={sourceId} state={sources} sourceId={sourceId}/>:settings?<><header><div><h1>Settings</h1><p>Workspace access and REST APIs</p></div></header><Sources state={sources} settings/></>:<>
       <header className={s.bar}><div><h1>{home?"Home":"To-do"}</h1><p>{pending.length} pending · {tasks.length-pending.length} completed</p></div><button className={s.primary} onClick={()=>edit(null)}><Plus/>Add task</button></header>
-      {offline&&<p role="alert">Tasks unavailable. Sign in through Settings, then <button onClick={()=>location.reload()}>retry</button>.</p>}
+      {offline&&<p role="alert">Tasks may be out of date. <button onClick={()=>taskRequest("tasks-list").then(rows=>{setTasks(rows);setOffline(false)}).catch(()=>setOffline(true))}>Refresh tasks</button></p>}
       {!home&&<>
         <div className={s.tools}>
           <nav>{["All Tasks","Today","Upcoming","Completed","Unscheduled"].map(v=><button key={v} aria-pressed={view===v} onClick={()=>navigate(v)}>{v}</button>)}</nav>

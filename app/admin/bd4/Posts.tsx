@@ -4,17 +4,17 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ImagePlus, Images, LoaderCircle } from "lucide-react";
 import type { BDPostView } from "./model";
 import s from "./bd4.module.css";
+import {adminJson,report} from "../errors/issues";
 
-async function api(path: string, options: RequestInit = {}) {
-  const response = await fetch("/api/" + path, {
+async function api(path: string, options: RequestInit = {},refresh?:()=>void) {
+  const upload=path==="upload-bdpost-image";
+  return adminJson("/api/" + path, {
     ...options,
     cache: "no-store",
     headers: { "X-PersonalHQ": "1", ...options.headers },
-  });
-  if (response.status === 401) throw Error("Session expired. Sign in again.");
-  const data = await response.json();
-  if (!response.ok) throw Error(data.error || "Request failed.");
-  return data;
+  },{area:"BD4",operation:upload?"Upload image":options.method?"Save post":"Load posts",write:!!options.method,
+    background:!options.method,retry:refresh,review:refresh,
+    valid:upload?v=>typeof v.key==="string":options.method?v=>typeof v.added==="boolean":Array.isArray});
 }
 
 export default function Posts() {
@@ -28,7 +28,7 @@ export default function Posts() {
     const controller = new AbortController();
     async function load() {
       try {
-        const rows = await api("bdposts", { signal: controller.signal });
+        const rows = await api("bdposts", { signal: controller.signal },()=>refresh(n=>n+1));
         if (!controller.signal.aborted) {
           setGroups(rows);
           setError("");
@@ -70,7 +70,7 @@ export default function Posts() {
           time: data.get("time"),
           img: uploaded.current,
         }),
-      });
+      },()=>refresh(n=>n+1));
       uploaded.current = "";
       form.reset();
       notify("Post saved.");
@@ -146,7 +146,10 @@ export default function Posts() {
                   referrerPolicy="no-referrer"
                   src={post.url}
                   alt={`BD4 post for ${group.date} at ${post.time}`}
-                  onError={() => setError("Some images couldn’t be loaded.")}
+                  onError={() => {
+                    setError("Some images couldn’t be loaded.");
+                    report({area:"BD4",operation:"Load images",background:true,retry:()=>refresh(n=>n+1)},"ADM-NET-003");
+                  }}
                 />
                 <time dateTime={post.time}>{post.time}</time>
               </article>

@@ -13,18 +13,16 @@ import {
 } from "./model";
 import admin from "../admin.module.css";
 import s from "./manager.module.css";
+import {adminJson} from "../errors/issues";
 
 type Action = Update | "delete" | "permanent";
 
-async function request<T>(url: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
+async function request<T>(url: string, options?: RequestInit,retry?:()=>void): Promise<T> {
+  return adminJson(url, {
     ...options,
     headers: { "X-PersonalHQ": "1", "Content-Type": "application/json" },
-  });
-  const data = await response.json().catch(() => null);
-  if (!response.ok || !data)
-    throw Error(data?.error || "Unable to load memories. Please retry.");
-  return data;
+  },{area:"Memories",operation:options?.method==="DELETE"?"Remove photo":options?.method?"Update photo":"Load photos",
+    write:!!options?.method,retry,valid:options?.method==="DELETE"?v=>v.ok===true:Array.isArray});
 }
 
 function MemoryCard({
@@ -167,11 +165,13 @@ export default function MemoryManager() {
 
   useEffect(() => {
     const controller = new AbortController();
-    request<Memory[]>(endpoint, { signal: controller.signal })
-      .then(setMemories)
+    function load(){request<Memory[]>(endpoint, { signal: controller.signal },load)
+      .then(rows=>{if(!controller.signal.aborted){setMemories(rows);setError("")}})
       .catch((e) => {
         if (!controller.signal.aborted) setError(e.message);
       });
+    }
+    load();
     return () => controller.abort();
   }, []);
 

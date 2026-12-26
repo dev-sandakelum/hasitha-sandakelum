@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import ErrorCenter from "./errors/ErrorCenter";
 
 export const metadata: Metadata = {
   title: "PersonalHQ | Admin",
@@ -10,5 +11,5 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return children;
+  return <><ErrorCenter/>{children}</>;
 }

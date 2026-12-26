@@ -15,7 +15,9 @@
     "@dnd-kit/sortable": "10.0.0",
     "@dnd-kit/utilities": "3.2.2",
     "@vercel/analytics": "^2.0.1",
+    "d3-force": "^3.0.1",
     "framer-motion": "^15.0.3",
+    "geist": "^1.10.0",
     "ipaddr.js": "^2.5.0",
     "lucide-react": "^1.94.0",
     "mdast-util-from-markdown": "2.1.0",
@@ -28,6 +30,7 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
+    "@types/d3-force": "^3.0.10",
     "@types/node": "^22.20.8",
     "@types/react": "^19",
     "@types/react-dom": "^19",

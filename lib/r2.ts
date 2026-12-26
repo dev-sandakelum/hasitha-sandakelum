@@ -9,7 +9,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 
-type ImageFolder = "blog-images" | "speaker-memories" | "bdposts";
+type ImageFolder = "blog-images" | "speaker-memories" | "bdposts" | "projects";
 
 export function isPostKey(key: unknown): key is string {
   return (

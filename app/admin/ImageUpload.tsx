@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Check, CircleAlert, CloudUpload, X } from "lucide-react";
 import { maxBytes } from "../blogs/images";
 import s from "./imageUpload.module.css";
+import {adminJson,report,type Context} from "./errors/issues";
 
 type Status = {
   name: string;
@@ -24,16 +25,17 @@ export function useImageUpload() {
     const name = file.name;
     setStatus({ name, phase: "uploading", message: "Uploading image…" });
     try {
-      if (file.size > maxBytes) throw Error("Choose an image up to 4 MB.");
-      const response = await fetch(url, {
+      const ctx:Context={area:url.startsWith("/admin/blog")?"Blogs":url.startsWith("/admin/feedback")?"Feedback":url.startsWith("/admin/projects")?"Projects":"Memories",operation:"Upload image",write:true};
+      if (file.size > maxBytes) {
+        report(ctx,"ADM-FILE-001");
+        throw Error("Choose an image up to 4 MB.");
+      }
+      const data = await adminJson(url, {
         method: "POST",
         headers: { "x-personalhq": "1" },
         body: file,
-      });
-      const data = await response.json().catch(() => null);
-      const image = data?.[field];
-      if (!response.ok || typeof image !== "string" || !image)
-        throw Error(data?.error || "Image upload failed. Please retry.");
+      },{...ctx,valid:v=>typeof v[field]==="string"&&!!v[field]});
+      const image = data[field];
       setStatus({ name, phase: "done", message: "Image uploaded" });
       return image;
     } catch (error) {

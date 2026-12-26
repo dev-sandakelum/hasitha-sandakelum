@@ -1,0 +1,80 @@
+.frame {
+  position: relative;
+  isolation: isolate;
+  background: radial-gradient(#dce4f4 1px, transparent 1px) 0 0/19px 19px
+    #f9fbff;
+  border: 1px solid #dde4f1;
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: var(--mesh-height, max(390px, calc(100dvh - 198px)));
+  margin-bottom: var(--mesh-gap, 14px);
+}
+.frame svg.surface {
+  display: block;
+  width: 100%;
+  height: auto;
+  flex: 1;
+  min-height: 0;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+.surface:active {
+  cursor: grabbing;
+}
+.surface text {
+  text-anchor: middle;
+  paint-order: stroke;
+}
+.surface g[data-node] > text:last-child {
+  stroke: #f9fbff;
+  stroke-width: 4px;
+}
+.surface g[role="button"] {
+  cursor: pointer;
+  outline: none;
+}
+.surface g[role="button"]:is(:hover, :focus-visible) > circle {
+  stroke: #2959db;
+  stroke-width: 3;
+}
+.legend,
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.legend:not(:empty) {
+  padding: 14px 16px 0;
+  gap: 8px 18px;
+  font-size: 12px;
+  font-weight: 550;
+}
+.controls {
+  align-self: end;
+  padding: 0 12px 12px;
+}
+.frame .controls button {
+  padding: 8px;
+  box-shadow: 0 2px 6px #1727460a;
+}
+.frame output {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  max-width: calc(100% - 155px);
+  background: white;
+  border: 1px solid #dde4f1;
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 12px;
+  pointer-events: none;
+}
+@media (max-width: 700px) {
+  .frame {
+    height: var(--mesh-height, 65dvh);
+  }
+}
