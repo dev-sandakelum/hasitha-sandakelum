@@ -14,3 +14,11 @@
 .manager [role=alert],.manager article button:last-child{color:#b42336}
 .compare{margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:12px;background:#f7f9fd;overflow-wrap:anywhere}
 .compare button{margin-top:12px}
+.manager nav.tabs{background:white;padding:0;gap:18px;border-radius:0;border-bottom:1px solid var(--line);margin-bottom:16px}
+.manager nav.tabs button{padding:8px 0;border-radius:0;border-bottom:2px solid transparent}
+.manager nav.tabs button[aria-pressed=true]{border-color:#232831;color:#232831;background:white;box-shadow:none}
+.manager label select{display:block;width:100%;margin-top:5px}
+.directory{margin-top:24px}
+.directory small{color:var(--muted);font-weight:400;font-size:12px}
+.directory a{display:flex;align-items:center;gap:6px;color:#2452b6;padding:8px}
+.directory a:hover{text-decoration:underline}

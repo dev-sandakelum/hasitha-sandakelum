@@ -1,15 +1,11 @@
 import { NextRequest } from "next/server";
-import {
-  createCipheriv,
-  createDecipheriv,
-  randomBytes,
-  hkdfSync,
-} from "node:crypto";
-import { documentId, loadDocument, saveDocument } from "../documents";
+import { createCipheriv, randomBytes } from "node:crypto";
+import { saveDocument } from "../documents";
+import { accountKey, loadAccounts } from "./store";
 import { z } from "zod";
 import { authorized } from "../owner";
 
-import { initial, inventory } from "./model";
+import { inventory } from "./model";
 
 const reply = (body: unknown, status = 200) =>
   Response.json(body, {
@@ -31,35 +27,8 @@ export async function POST(req: NextRequest) {
   if (!input.success)
     return reply({ error: "Check account fields and connections." }, 400);
   try {
-    const secret = Buffer.from(
-      hkdfSync(
-        "sha256",
-        Buffer.from(process.env.PERSONALHQ_DATA_KEY!, "hex"),
-        documentId("accounts.v1"),
-        "accounts",
-        32,
-      ),
-    );
-    if ("load" in input.data) {
-      const file = await loadDocument("accounts.v1");
-      if (!file) return reply({ ...initial(), version: "" });
-      const raw = Buffer.from(file.payload, "base64");
-      const decipher = createDecipheriv(
-        "aes-256-gcm",
-        secret,
-        raw.subarray(0, 12),
-      );
-      decipher.setAuthTag(raw.subarray(12, 28));
-      const data = inventory.parse(
-        JSON.parse(
-          Buffer.concat([
-            decipher.update(raw.subarray(28)),
-            decipher.final(),
-          ]).toString(),
-        ),
-      );
-      return reply({ ...data, version: file.version });
-    }
+    if ("load" in input.data) return reply(await loadAccounts());
+    const secret = accountKey();
     const { version, data } = input.data;
     const iv = randomBytes(12),
       cipher = createCipheriv("aes-256-gcm", secret, iv);

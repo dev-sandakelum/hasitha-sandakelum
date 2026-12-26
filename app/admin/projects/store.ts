@@ -1,6 +1,6 @@
 import "server-only";
 import { loadDocument, saveDocument } from "../documents";
-import { catalog, studio, nexera, type Project } from "./model";
+import { parseProjects, studio, nexera, type Project, type ProjectLink } from "./model";
 
 const initial: Project[] = [
   {
@@ -29,18 +29,19 @@ const initial: Project[] = [
   },
 ];
 
-export async function projects(write?: { items: Project[]; version: string }) {
+export async function projects(write?: { items: Project[]; links:ProjectLink[]; version: string }) {
   if (write)
     return {
       items: write.items,
+      links: write.links,
       version: await saveDocument(
         "projects.json",
-        JSON.stringify(write.items),
+        JSON.stringify({items:write.items,links:write.links}),
         write.version,
       ),
     };
   const file = await loadDocument("projects.json");
   return file
-    ? { items: catalog.parse(JSON.parse(file.payload)), version: file.version }
-    : { items: initial, version: "" };
+    ? { ...parseProjects(JSON.parse(file.payload)), version: file.version }
+    : { items: initial, links:[], version: "" };
 }
