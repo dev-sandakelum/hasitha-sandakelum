@@ -4,7 +4,8 @@ import { request } from "../../feedback/store";
 import { maxBytes } from "../../blogs/images";
 import { decodeUpload } from "../imageObject";
 import type { Task } from "../tasks";
-import { sameTask, validDay, validTask, type Change } from "./model";
+import { validDay, type Change } from "./model";
+import { changeTask } from "../taskStore";
 import { plan, conversation, hasProvider } from "./planner";
 
 const reply = (value: object, status = 200) =>
@@ -13,27 +14,10 @@ const fail = (error: string, status = 400) => reply({ error }, status);
 
 // Manual and automatic approvals use the same validation. The model has no write tools.
 async function apply(change: Change) {
-  const { task, action, before } = change;
-  if (!validTask(task) || !["add","update","delete"].includes(action))
-    return fail("Check the task details.");
-  const path = "admin_tasks?id=eq." + task.id;
-  const [current] = await request<Task[]>(path);
-  // Reconcile retries after a response was lost.
-  if (action === "delete" ? !current : current && sameTask(current, task))
-    return reply({ saved: true });
-  const stale = () => fail("This task changed. Dismiss this suggestion and ask again.", 409);
-  if (action === "add") {
-    if (current || before) return stale();
-    await request("admin_tasks", "POST", task);
-  } else {
-    if (!current || !before || !validTask(before) || !sameTask(current, before)) return stale();
-    if (action === "delete" && !sameTask(current, task)) return stale();
-    const match = Object.entries(current).map(([key,value]) =>
-      key + "=eq." + encodeURIComponent(value)).join("&");
-    const changed = await request<Task[]>("admin_tasks?" + match,
-      action === "delete" ? "DELETE" : "PATCH", action === "delete" ? undefined : task);
-    if (!changed.length) return stale();
-  }
+  const result = await changeTask(change);
+  if (result === "invalid") return fail("Check the task details.");
+  if (result === "conflict")
+    return fail("This task changed. Dismiss this suggestion and ask again.", 409);
   return reply({ saved: true });
 }
 

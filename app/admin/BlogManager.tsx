@@ -1,4 +1,5 @@
 "use client";
+import { useRefreshKey } from "./useAdminSync";
 import { useState, useEffect, useRef } from "react";
 import { FileText, PenLine, Eye, Copy } from "lucide-react";
 import tools from "./blocks.module.css";
@@ -33,15 +34,21 @@ export default function BlogManager() {
     documentPane.current?.scrollTo(0, 0);
   }
   const [message, notify] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [busy, wait] = useState(false);
   const [dirty, change] = useState(false);
+  const revision = useRefreshKey("Blogs");
+  const paused = busy || !!post;
   useEffect(() => {
+    if(paused)return;
+    let active=true;
     function load(){api<Post[]>("list",undefined,load)
-      .then(rows=>{list(rows);notify("")})
-      .catch((e) => notify(e.message));
+      .then(rows=>{if(active){list(rows);setLoadError("")}})
+      .catch((e) => {if(active)setLoadError(e.message)});
     }
     load();
-  }, []);
+    return ()=>{active=false};
+  }, [revision,paused]);
   async function run(task: () => Promise<void>) {
     wait(true);
     notify("");
@@ -133,6 +140,7 @@ export default function BlogManager() {
   return (
     <div className={s.workspace}>
       {indicator}
+      {loadError && <p role="alert">{loadError}</p>}
       {post && (
         <fieldset
           className={s.dock}
@@ -208,7 +216,7 @@ export default function BlogManager() {
           <p role="status">{message}</p>
           {!posts ? (
             <a href="#settings">
-              {message ? "Open Settings" : "Checking owner access…"}
+              {loadError ? "Open Settings" : "Checking owner access…"}
             </a>
           ) : !post ? (
             <>

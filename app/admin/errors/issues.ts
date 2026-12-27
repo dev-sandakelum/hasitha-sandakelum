@@ -36,6 +36,7 @@ export type Issue = Context & {
 };
 export const issueEvent = "personalhq:issue";
 export const recoveredEvent = "personalhq:recovered";
+export const changeEvent = "personalhq:changed";
 export const group = (ctx: Context) => ctx.area + "/" + ctx.operation;
 
 export function report(ctx: Context, code: Code, status?: number, until?: number) {
@@ -113,7 +114,7 @@ export async function adminJson(url: string, init: RequestInit, options: Options
   let res: Response;
   let data;
   try {
-    res = await fetch(url,{...init,signal});
+    res = await fetch(url,{...init,cache:"no-store",signal});
     if (res.status === 401 && anonymous) return null;
     data = await res.json().catch((error: unknown) => {
       if (error instanceof SyntaxError) return null;
@@ -137,6 +138,10 @@ export async function adminJson(url: string, init: RequestInit, options: Options
     fail(code,res.status,until,hint);
   }
   if (!data || typeof data !== "object" || (valid && !valid(data))) fail("ADM-API-001",res.status);
+  if (ctx.write || (ctx.operation === "refresh" && (ctx.area === "Sources" || ctx.area === "Techmis"))) {
+    const area = ctx.area === "Assistant" ? "To-do" : ctx.area === "Techmis" ? "Sources" : ctx.area;
+    window.dispatchEvent(new CustomEvent(changeEvent, { detail: area }));
+  }
   if (active()) recovered(ctx);
   return data;
 }

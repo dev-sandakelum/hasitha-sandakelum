@@ -69,7 +69,7 @@ Keep the first three directional. Store a general association once and show it o
 
 ## Storage and privacy
 
-The authenticated Admin server stores each environment's encrypted inventory in Supabase `admin_documents`. Keep `PERSONALHQ_DATA_KEY` available for recovery. Changing it without re-encryption makes saved inventory unreadable. Conditional writes protect against stale versions.
+The authenticated Admin server uses a shared encrypted inventory in Supabase `admin_documents`. Local and deployed instances using the same database and `PERSONALHQ_DATA_KEY` edit the same records. Keep this key available for recovery. Changing it without re-encryption makes saved inventory unreadable. Conditional writes protect against stale versions.
 
 | Collection | Stored fields |
 | --- | --- |

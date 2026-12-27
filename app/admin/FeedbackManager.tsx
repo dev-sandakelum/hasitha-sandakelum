@@ -1,5 +1,6 @@
 "use client";
 
+import {useRefreshKey} from "./useAdminSync";
 import {useCallback,useEffect,useState,useSyncExternalStore} from "react";
 import {birthdayId,questions} from "../feedback/birthday";
 import {forms as publicForms} from "../feedback/forms";
@@ -197,16 +198,18 @@ function ResponseList({id,archived,move,remove,moving}:{id:string;archived:boole
   const [more,setMore]=useState(false);
   const [error,report]=useState("");
   const [busy,wait]=useState(true);
-  const [page,load]=useState<{before?:number}>({});
+  const revision=useRefreshKey("Feedback");
+  const [page,load]=useState<{revision:number;before?:number}>({revision});
   useEffect(()=>{
     const controller=new AbortController();
-    request("feedback-responses",{id,archived,...page},controller.signal,()=>{report("");wait(true);load({...page})}).then(result=>{
+    const before=page.revision===revision?page.before:undefined;
+    request("feedback-responses",{id,archived,before},controller.signal,()=>{report("");wait(true);load({revision,before})}).then(result=>{
       if(controller.signal.aborted)return;
-      setRows(old=>page.before?[...old,...result.rows]:result.rows);setMore(result.more);
+      setRows(old=>before?[...old,...result.rows]:result.rows);setMore(result.more);report("");
     }).catch(e=>{if(!controller.signal.aborted)report(e.message)}).finally(()=>{if(!controller.signal.aborted)wait(false)});
     return ()=>controller.abort();
-  },[id,page,archived]);
-  function next(before?:number){report("");wait(true);load({before})}
+  },[id,page,archived,revision]);
+  function next(before?:number){report("");wait(true);load({revision,before})}
   const current=rows.find(row=>row.id===selected)??rows[0];
   return <div className={s.responseGrid}>
     <div className={s.responseList}>
@@ -216,7 +219,7 @@ function ResponseList({id,archived,move,remove,moving}:{id:string;archived:boole
     </button>)}
     {!busy&&!error&&!rows.length&&<p>{archived?"No archived responses.":"Inbox is empty."}</p>}
     {busy&&<p role="status">Loading responses…</p>}
-    {error?<FeedbackNotice offline={!navigator.onLine} error={error} retry={()=>next(page.before)}/>:more&&!busy&&<button onClick={()=>next(rows.at(-1)?.id)}>Load older responses</button>}
+    {error?<FeedbackNotice offline={!navigator.onLine} error={error} retry={()=>next(page.revision===revision?page.before:undefined)}/>:more&&!busy&&<button onClick={()=>next(rows.at(-1)?.id)}>Load older responses</button>}
     </div>
     {current&&<article className={s.responseDetail}>
       <div aria-live="polite"><div className={s.bar}><h2>{respondent(id,current)}</h2>
@@ -242,16 +245,14 @@ export default function FeedbackManager({responseForm}:{responseForm:string}){
   const [revision,reload]=useState(0);
   const online=useSyncExternalStore(subscribeConnection,()=>navigator.onLine,()=>true);
   const refresh=()=>{report("");reload(v=>v+1)};
+  const changes=useRefreshKey("Feedback");
+  const paused=!!editing||busy;
   useEffect(()=>{
-    function reconnect(){report("");reload(v=>v+1)}
-    window.addEventListener("online",reconnect);
-    return ()=>window.removeEventListener("online",reconnect);
-  },[]);
-  useEffect(()=>{
+    if(paused)return;
     const controller=new AbortController();
-    request("feedback-list",{},controller.signal,()=>{report("");reload(v=>v+1)}).then(data=>{if(!controller.signal.aborted)setForms(data.forms)}).catch(e=>{if(!controller.signal.aborted)report(e.message)});
+    request("feedback-list",{},controller.signal,()=>{report("");reload(v=>v+1)}).then(data=>{if(!controller.signal.aborted){setForms(data.forms);report("")}}).catch(e=>{if(!controller.signal.aborted)report(e.message)});
     return ()=>controller.abort();
-  },[revision]);
+  },[revision,changes,paused]);
   async function toggle(form:FormInfo){
     wait(true);report("");
     try{

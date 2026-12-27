@@ -1,8 +1,13 @@
 import "server-only";
+import { InputError } from "../admin/sources/api";
 import { request } from "../feedback/store";
 import { keys, defaults, normalize, catalog, heroKeys, type LinkSettings } from "./model";
 
-export async function siteLinks(input?: unknown) {
+export async function siteLinks() {
+  return (await linkSnapshot()).links;
+}
+
+export async function linkSnapshot(input?: unknown, version?: string) {
   const destinations: LinkSettings = { ...defaults };
   if (input !== undefined) {
     if (
@@ -22,15 +27,16 @@ export async function siteLinks(input?: unknown) {
       destinations[key] = value;
     }
   }
-  const [row] = await request<{ destinations: Partial<LinkSettings> }[]>(
-    "site_links?id=eq.true&select=destinations",
+  const [row] = await request<{ destinations: Partial<LinkSettings>; revision: string }[]>(
+    "site_links?id=eq.true&select=destinations,revision" + (input === undefined ? "" : "&revision=eq." + encodeURIComponent(version ?? "")),
     input === undefined ? "GET" : "PATCH",
     input === undefined ? undefined : { destinations },
   );
+  if (!row && input !== undefined) throw new InputError("Links changed elsewhere. Reload before saving.");
   if (!row) throw Error("Missing link settings");
   for (const k of keys)
     destinations[k] = normalize(k, row.destinations[k] ?? defaults[k]) ?? "";
   const hidden = row.destinations.hiddenInHero;
   destinations.hiddenInHero = heroKeys.filter(k => Array.isArray(hidden) && hidden.includes(k));
-  return destinations;
+  return {links:destinations, version:row.revision};
 }

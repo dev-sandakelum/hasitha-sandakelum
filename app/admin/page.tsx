@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect,useState } from "react";
+import { useAdminSync, useRefreshKey } from "./useAdminSync";
+import { useEffect,useState,useRef } from "react";
 import {adminJson,AdminFailure,report} from "./errors/issues";
 import FeedbackManager from "./FeedbackManager";
 import LinkManager from "./LinkManager";
@@ -32,7 +33,6 @@ const managers = [
 ];
 const sections = ["Home", ...managers.map(item => item.name), "Settings"];
 const sectionHash=(name:string)=>name.toLowerCase();
-const read=():Task[]=>JSON.parse(localStorage.getItem(key)??"[]");
 async function taskRequest(action:string,data:object={},retry?:()=>void){
   const read=action==="tasks-list";
   return adminJson("/admin/sources",{method:"POST",headers:{"Content-Type":"application/json","X-PersonalHQ":"1"},body:JSON.stringify({action,...data})},
@@ -58,7 +58,13 @@ export default function AdminPage(){
 function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
   const [menu,setMenu]=useState(false);
   const [expanded,setExpanded]=useState(false);
-  const signedOut=sources.list===null;
+  useAdminSync();
+  const taskRevision=useRefreshKey("To-do");
+  const [reload,refreshTasks]=useState(0);
+  const [loaded,setLoaded]=useState(false);
+  const [legacy,setLegacy]=useState<Task[]>([]);
+  const [importing,setImporting]=useState(false);
+  const taskGeneration=useRef(0);
   const [tasks,setTasks]=useState<Task[]>([]);
   const [today,setToday]=useState("");
   const [filters,setFilters]=useState(false);
@@ -69,24 +75,56 @@ function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
   const [reverse,sort]=useState(false);
   const [focus,select]=useState("");
   const [draft,edit]=useState<Task|null|undefined>();
-  const [failed,retry]=useState<{id:string;task?:Task}>();
+  const [failed,retry]=useState<{id:string;task?:Task;before?:Task}>();
   const [offline,setOffline]=useState(false);
 
   useEffect(()=>{
+    const version=++taskGeneration.current;
     let active=true;
+    const current=()=>active&&version===taskGeneration.current;
     async function refresh(){
-      const now=iso(new Date());
-      setToday(now);
+      if(!current())return;
+      setToday(iso(new Date()));
       try{
-        for(const task of read())await taskRequest("tasks-import",{id:task.id,task});
-        localStorage.removeItem(key);
-        const rows=await taskRequest("tasks-list",{},refresh);
-        if(active){setTasks(rows);setOffline(false)}
-      }catch(e){if(active){
-        if(!(e instanceof AdminFailure))report({area:"To-do",operation:"Local tasks",background:true},"ADM-UNK-001");
-        setOffline(true);
-      }}
+        const rows=await taskRequest("tasks-list",{},()=>refreshTasks(n=>n+1));
+        if(current()){setTasks(rows);setOffline(false);setLoaded(true)}
+      }catch{if(current())setOffline(true)}
     }
+    queueMicrotask(refresh);
+    return ()=>{active=false};
+  },[taskRevision,reload]);
+
+  useEffect(()=>{
+    // Old browser data is never an automatic source of writes on refresh.
+    // A stale copy on another device could otherwise resurrect deleted tasks.
+    let active=true;
+    queueMicrotask(()=>{
+      if(!active)return;
+      try{
+        const raw=localStorage.getItem(key);
+        if(!raw)return;
+        const rows:Task[]=JSON.parse(raw);
+        if(Array.isArray(rows))setLegacy(rows);
+      }catch{ /* Optional legacy storage can be blocked or corrupt. */ }
+    });
+    return ()=>{active=false};
+  },[]);
+
+  async function importLegacy(){
+    setImporting(true);
+    try{
+      for(const task of legacy)await taskRequest("tasks-import",{id:task.id,task});
+      if(localStorage.getItem(key)===JSON.stringify(legacy))localStorage.removeItem(key);
+      setLegacy([]);
+    }catch(e){
+      if(!(e instanceof AdminFailure))report({area:"To-do",operation:"Local tasks",background:true},"ADM-UNK-001");
+    }finally{
+      setImporting(false);
+      refreshTasks(n=>n+1);
+    }
+  }
+
+  useEffect(()=>{
     function route(){
       const hash=location.hash.slice(1);
       if(hash!=="feedback"&&!window.dispatchEvent(new Event("feedback-leave",{cancelable:true}))){
@@ -105,12 +143,10 @@ function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
       setView(hash.startsWith("source/") ? hash : sections.find(name => sectionHash(name) === hash) ?? "All Tasks");
       search("");select("");setFilters(false);
     }
-    queueMicrotask(()=>{refresh();route()});
+    queueMicrotask(route);
     window.addEventListener("hashchange",route);
-    window.addEventListener("storage",refresh);
-    window.addEventListener("focus",refresh);
-    return ()=>{active=false;window.removeEventListener("hashchange",route);window.removeEventListener("storage",refresh);window.removeEventListener("focus",refresh)};
-  },[signedOut]);
+    return ()=>window.removeEventListener("hashchange",route);
+  },[]);
   if(!today)return null;
   const sourceId=view.startsWith("source/")?view.slice(7):"";
   const settings=view==="Settings";
@@ -141,16 +177,18 @@ function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
     navigate("All Tasks");
     hide(hidden.filter(c=>c!==t.category));select(t.id);
   }
-  async function write(id:string,task?:Task){
+  async function write(id:string,task?:Task,before?:Task){
     try{
-      await taskRequest(task?"tasks-save":"tasks-delete",{id,task});
+      await taskRequest(task?"tasks-save":"tasks-delete",{id,task,before});
+      taskGeneration.current++;
+      refreshTasks(n=>n+1);
       setTasks(old=>task?[task,...old.filter(t=>t.id!==id)]:old.filter(t=>t.id!==id));retry(undefined);
       if(draft!==undefined&&task){edit(undefined);open(task)}
       if(!task)select("");
-    }catch{retry({id,task})}
+    }catch{retry({id,task,before});refreshTasks(n=>n+1)}
   }
   function toggle(t:Task){
-    write(t.id,{...t,status:t.status==="Pending"?"Completed":"Pending"});
+    write(t.id,{...t,status:t.status==="Pending"?"Completed":"Pending"},t);
   }
   const error=failed?"Check the saved task before trying again.":"";
   return <div className={s.shell}>
@@ -179,7 +217,8 @@ function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
     </aside>
     <main>{accounts?<Accounts view={view}/>:inApps?<AppManagement key={view} path={view}/>:Manager?<Manager responseForm={responseForm}/>:sourceId?<Sources key={sourceId} state={sources} sourceId={sourceId}/>:settings?<><header><div><h1>Settings</h1><p>Workspace access and REST APIs</p></div></header><Sources state={sources} settings/></>:<>
       <header className={s.bar}><div><h1>{home?"Home":"To-do"}</h1><p>{pending.length} pending · {tasks.length-pending.length} completed</p></div><button className={s.primary} onClick={()=>edit(null)}><Plus/>Add task</button></header>
-      {offline&&<p role="alert">Tasks may be out of date. <button onClick={()=>taskRequest("tasks-list").then(rows=>{setTasks(rows);setOffline(false)}).catch(()=>setOffline(true))}>Refresh tasks</button></p>}
+      {offline&&<p role="alert">Tasks may be out of date. <button onClick={()=>refreshTasks(n=>n+1)}>Refresh tasks</button></p>}
+      {loaded&&legacy.length>0&&<p>Older tasks found on this device. Importing may restore deleted tasks. <button disabled={importing||offline} onClick={importLegacy}>Import missing tasks</button> <button disabled={importing} onClick={()=>setLegacy([])}>Dismiss</button></p>}
       {!home&&<>
         <div className={s.tools}>
           <nav>{["All Tasks","Today","Upcoming","Completed","Unscheduled"].map(v=><button key={v} aria-pressed={view===v} onClick={()=>navigate(v)}>{v}</button>)}</nav>
@@ -188,8 +227,9 @@ function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
         {filters&&<div className={s.filters}>{categories.map(c=><label key={c} data-category={c}><input type="checkbox" checked={!hidden.includes(c)} onChange={()=>hide(hidden.includes(c)?hidden.filter(x=>x!==c):[...hidden,c])}/>{c}</label>)}
         {!!hidden.length&&<button onClick={()=>hide([])}>Show all</button>}</div>}
       </>}
-      {failed&&draft===undefined&&<div role="alert">{error}<button onClick={()=>write(failed.id,failed.task)}>Retry</button><button onClick={()=>retry(undefined)}>Cancel</button></div>}
-      {!offline&&!rows.length&&<section className={s.empty}>
+      {failed&&draft===undefined&&<div role="alert">{error}<button onClick={()=>write(failed.id,failed.task,failed.before)}>Retry</button><button onClick={()=>retry(undefined)}>Cancel</button></div>}
+      {!offline&&!loaded&&<p role="status">Loading tasks…</p>}
+      {loaded&&!offline&&!rows.length&&<section className={s.empty}>
         <ClipboardCheck/>
         <h2>{home?"No pending tasks":!tasks.length?"No tasks yet":"No matching tasks"}</h2>
         {!home&&(query||hidden.length>0||view!=="All Tasks")&&<button onClick={()=>{hide([]);navigate("All Tasks")}}>Show all tasks</button>}
@@ -198,14 +238,15 @@ function AdminWorkspace({sources}:{sources:ReturnType<typeof useSources>}){
       {rows.map((t,i)=><div key={t.id}>
         {rows[i-1]?.date.slice(0,7)!==t.date.slice(0,7)&&<h3>{pretty(t.date,{month:"long",year:"numeric"})}</h3>}
         <TaskRow task={t} today={today} expanded={focus===t.id} open={()=>select(focus===t.id?"":t.id)}
-          toggle={()=>toggle(t)} edit={()=>edit(t)} remove={()=>{if(confirm("Delete “"+t.title+"”?"))write(t.id)}}/>
+          toggle={()=>toggle(t)} edit={()=>edit(t)} remove={()=>{if(confirm("Delete “"+t.title+"”?"))write(t.id,undefined,t)}}/>
       </div>)}
       {home&&<Sources state={sources}/>}</>}</main>
     <Assistant saved={({action,task})=>{
       setTasks(old=>action==="delete"?old.filter(t=>t.id!==task.id):[...old.filter(t=>t.id!==task.id),task]);
-      if(offline)taskRequest("tasks-list").then(rows=>{setTasks(rows);setOffline(false)}).catch(()=>setOffline(true));
+      taskGeneration.current++;
+      refreshTasks(n=>n+1);
     }}/>
-    {draft!==undefined&&<TaskForm task={draft??undefined} date={view==="Unscheduled"?"":today} error={error} close={()=>{edit(undefined);retry(undefined)}} save={t=>write(t.id,t)}/>}
+    {draft!==undefined&&<TaskForm task={draft??undefined} date={view==="Unscheduled"?"":today} error={error} close={()=>{edit(undefined);retry(undefined)}} save={t=>write(t.id,t,draft??undefined)}/>}
   </div>
 }
 

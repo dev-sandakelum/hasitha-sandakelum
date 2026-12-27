@@ -1,5 +1,6 @@
 "use client";
 
+import { useRefreshKey } from "../useAdminSync";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ImagePlus, Images, LoaderCircle } from "lucide-react";
 import type { BDPostView } from "./model";
@@ -23,6 +24,7 @@ export default function Posts() {
   const [message, notify] = useState("");
   const [busy, setBusy] = useState(false);
   const [revision, refresh] = useState(0);
+  const changes = useRefreshKey("BD4");
   const uploaded = useRef<string>("");
   useEffect(() => {
     const controller = new AbortController();
@@ -46,7 +48,7 @@ export default function Posts() {
       controller.abort();
       window.clearInterval(timer);
     };
-  }, [revision]);
+  }, [revision,changes]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

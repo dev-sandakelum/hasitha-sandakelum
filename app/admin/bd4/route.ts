@@ -1,11 +1,14 @@
 import { createDecipheriv } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { authorized } from "../owner";
-import roster from "./roster.json";
+import { loadDocument } from "../documents";
 
-export function POST(request: NextRequest) {
+export async function POST(request: NextRequest) {
   if (!authorized(request)) return new Response(null, { status: 401 });
   try {
+    const file = await loadDocument("bd4-roster.v1");
+    if (!file) throw new Error("Missing BD4 roster");
+    const roster = JSON.parse(file.payload);
     const decipher = createDecipheriv(
       "aes-256-gcm",
       Buffer.from(process.env.PERSONALHQ_DATA_KEY!, "hex"),

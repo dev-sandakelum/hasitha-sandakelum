@@ -1,3 +1,4 @@
+import { useRefreshKey } from "../useAdminSync";
 import { ExternalLink, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { adminJson } from "../errors/issues";
@@ -31,6 +32,7 @@ export default function Directory({
 }: Props) {
   const [accounts, setAccounts] = useState<ProviderAccount[]>();
   const [failed, setFailed] = useState(false);
+  const revision = useRefreshKey("Accounts");
   const [attempt, retry] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
@@ -59,7 +61,7 @@ export default function Directory({
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, revision]);
   const warning = failed && (
     <p role="alert">
       Account names unavailable.{" "}

@@ -2,14 +2,13 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { request } from "../feedback/store";
 
-type Name = "accounts.v1" | "sources.json" | "projects.json";
+type Name = "accounts.v1" | "sources.json" | "projects.json" | "bd4-roster.v1";
 type Row = { payload: string; revision: string };
 
-// Preserve the original key because it also scopes account encryption.
+// All deployments share the live namespace. This exact prefix also scopes
+// the encryption key for existing accounts, so it must not vary by host.
 export function documentId(name: Name) {
-  return (
-    "private/admin/" + (process.env.VERCEL_ENV || "development") + "/" + name
-  );
+  return "private/admin/production/" + name;
 }
 export async function loadDocument(name: Name) {
   const [row] = await request<Row[]>(

@@ -1,3 +1,4 @@
+import {useRefreshKey} from "../useAdminSync";
 import {batchLevel,isForBatch,watchBatchLevel} from "./audience";
 import {NoticeCard} from "./NoticeCard";
 import board from "./techmis.module.css";
@@ -127,6 +128,7 @@ export function useSources(){
   const [list,set]=useState<Source[]|null>();
   const [error,report]=useState("");
   const [working,busy]=useState<string[]>([]);
+  const refreshKey=useRefreshKey("Sources");
   const revision=useRef(0);
   const signedIn=useRef(false);
   const techmisId=useRef("");
@@ -137,7 +139,7 @@ export function useSources(){
     try{
       const send=()=>call(action,{id,...(action==="login"?{password:value}:
         action==="read"||action==="unread"?{noticeId:value}:{name:value})},{
-          anonymous:action==="list"&&!signedIn.current,background:background||action==="list",
+          anonymous:action==="list",background:background||action==="list",
           techmis:!!id&&id===techmisId.current,current:()=>action!=="list"||version===revision.current,
           retry:["list","refresh"].includes(action)?()=>void requestSources(action,id):undefined
         });
@@ -168,11 +170,15 @@ export function useSources(){
   },[]);
   useEffect(()=>{
     const refresh=()=>void run("list");
+    const reconnect=()=>{if(!signedIn.current)refresh()};
     queueMicrotask(refresh);
-    window.addEventListener("focus",refresh);
     window.addEventListener("hashchange",refresh);
-    return ()=>{window.removeEventListener("focus",refresh);window.removeEventListener("hashchange",refresh)};
-  },[run]);
+    window.addEventListener("online",reconnect);
+    return ()=>{
+      window.removeEventListener("hashchange",refresh);
+      window.removeEventListener("online",reconnect);
+    };
+  },[run,refreshKey]);
   const feed=list?.find(source=>source.enabled&&source.builtin==="tecmis");
   const feedId=feed?.id;
   const updated=feed?.updated;

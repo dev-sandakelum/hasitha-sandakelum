@@ -1,4 +1,5 @@
 "use client";
+import { useRefreshKey } from "./useAdminSync";
 import { useState, useEffect } from "react";
 import { ExternalLink, RotateCcw } from "lucide-react";
 import {
@@ -14,15 +15,22 @@ import admin from "./admin.module.css";
 import s from "./links.module.css";
 import {adminJson} from "./errors/issues";
 
-async function request(config?: LinkSettings,retry?:()=>void):Promise<LinkSettings> {
+type Snapshot = { links: LinkSettings; version: string };
+async function request(config?: LinkSettings,version?:string,retry?:()=>void):Promise<Snapshot> {
   return adminJson("/admin/sources", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-PersonalHQ": "1" },
     body: JSON.stringify({
       action: config ? "links-save" : "links-list",
-      config,
+      config, version,
     }),
-  },{area:"Links",operation:config?"Save":"Load",write:!!config,retry,valid:v=>keys.every(k=>typeof v[k]==="string")});
+  },{
+    area:"Links",operation:config?"Save":"Load",write:!!config,retry,
+    valid: v => {
+      const links = v.links as Partial<LinkSettings> | undefined;
+      return typeof v.version === "string" && keys.every(k => typeof links?.[k] === "string");
+    },
+  });
 }
 const groups: Record<string, Key[]> = {
   "Profiles and email": ["github", "linkedin", "youtube", "whatsapp", "x", "instagram", "threads", "email"],
@@ -44,13 +52,23 @@ export default function LinkManager() {
   const [message, report] = useState("");
   const [busy, wait] = useState(false);
   const [dirty, mark] = useState(false);
+  const revision = useRefreshKey("Links");
+  const [version, setVersion] = useState("");
   useEffect(() => {
-    function load(){request(undefined,load)
-      .then(value=>{set(value);report("")})
-      .catch((e) => report(e.message));
+    if (dirty || busy) return;
+    let active = true;
+    function load(){request(undefined,undefined,load)
+      .then(value=>{
+        if (!active) return;
+        set(value.links);
+        setVersion(value.version);
+        report(old => old === "Links saved." ? old : "");
+      })
+      .catch((e) => { if(active) report(e.message); });
     }
     load();
-  }, []);
+    return () => { active = false; };
+  }, [revision, dirty, busy]);
   if (!links)
     return (
       <section>
@@ -80,11 +98,13 @@ export default function LinkManager() {
         if (busy || invalid) return;
         wait(true);
         try {
-          set(await request(links));
+          const result = await request(links,version);
+          set(result.links);
+          setVersion(result.version);
           mark(false);
           report("Links saved.");
-        } catch {
-          report(
+        } catch (error) {
+          report(error instanceof Error ? error.message :
             "Save failed. Your edits are still here. Check your session and retry.",
           );
         } finally {
@@ -99,6 +119,13 @@ export default function LinkManager() {
             ? "Check highlighted links."
             : message || (dirty ? "Unsaved changes" : "")}
         </span>
+        {dirty && <button type="button" disabled={busy} onClick={()=>{
+          if (confirm("Discard unsaved changes and reload the saved links?")) {
+            mark(false);
+            set(undefined);
+            report("");
+          }
+        }}>Reload saved</button>}
         <button className={admin.primary} disabled={busy || invalid || !dirty}>
           {busy ? "Saving…" : "Save changes"}
         </button>

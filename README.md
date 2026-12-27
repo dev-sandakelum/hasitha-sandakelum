@@ -32,6 +32,14 @@ Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET_N
 
 The server derives the S3 endpoint from the account ID. The browser uses the existing site URLs, so `R2_PUBLIC_URL` is unnecessary. R2 handles uploads and reads for blog covers, article images and speaker memories. Supabase holds the records, feedback images and CV. Older images remain readable from Supabase Storage.
 
+## Admin data and synchronization
+
+Localhost, preview and production share live records when they use the same Supabase project and `PERSONALHQ_DATA_KEY`. A confirmed edit or deletion on localhost affects the live records immediately. Keep the data key and `SUPABASE_SECRET_KEY` server-side. Use a separate Supabase project for isolated testing.
+
+Apply the migrations through `20261226152000_admin_sync.sql`. Accounts, projects, sources and the BD4 roster use `private/admin/production/` IDs in `admin_documents`. Preserve that prefix when restoring backups because account encryption depends on it. For a fresh database, seed `private/admin/production/bd4-roster.v1` with the encrypted JSON text from `app/admin/bd4/roster.json` as its payload using the matching data key. The running app reads the roster from Supabase.
+
+Admin reads fresh data on load and when a tab becomes active or reconnects. Tabs on the same origin notify each other after saves. Visible sessions also compare private database revisions every 10 seconds to pick up changes from other devices. Editors keep unfinished changes separate until Save or Publish. Old browser tasks can be imported explicitly from To-do.
+
 Hide keeps a speaker memory in Admin and blocks visitor access until you unhide it. The trash menu offers two actions. Remove from gallery deletes the entry and keeps the files in R2. Delete permanently also deletes the original and thumbnail from R2. If deletion fails, retry it from Admin.
 
 ## Learn More

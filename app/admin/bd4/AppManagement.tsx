@@ -1,5 +1,6 @@
 "use client";
 
+import { useRefreshKey } from "../useAdminSync";
 import { useEffect, useState } from "react";
 import { Search, ChevronRight } from "lucide-react";
 import s from "./bd4.module.css";
@@ -66,6 +67,7 @@ export default function AppManagement({path}:{path:string}) {
 }
 
 function Birthdays() {
+  const revision = useRefreshKey("Birthdays");
   const [students, setStudents] = useState<Student[]>();
   const [error, setError] = useState("");
   const [attempt, retry] = useState(0);
@@ -88,7 +90,7 @@ function Birthdays() {
     }
     load();
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt,revision]);
 
   const term = query.trim().toLowerCase();
   const matches =

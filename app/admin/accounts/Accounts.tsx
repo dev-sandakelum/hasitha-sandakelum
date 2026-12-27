@@ -1,4 +1,5 @@
 "use client";
+import { useRefreshKey } from "../useAdminSync";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
@@ -88,15 +89,23 @@ export default function Accounts({ view }: { view: string }) {
       block: "nearest", inline: "nearest"
     });
   }, [view, snapshot]);
+  const revision = useRefreshKey("Accounts");
+  const paused = !!edit || bulk || busy;
   useEffect(() => {
+    if (paused) return;
     const controller = new AbortController();
     request({ load: true }, controller.signal)
-      .then(set)
+      .then(data => {
+        if (!controller.signal.aborted) {
+          set(old => old?.version === data.version ? old : data);
+          warn(message => message === "Could not load accounts." ? "" : message);
+        }
+      })
       .catch(() => {
         if (!controller.signal.aborted) warn("Could not load accounts.");
       });
     return () => controller.abort();
-  }, []);
+  }, [revision, paused, view]);
   if (!snapshot)
     return (
       <p>

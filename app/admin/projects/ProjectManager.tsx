@@ -1,4 +1,5 @@
 "use client";
+import { useRefreshKey } from "../useAdminSync";
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
@@ -53,31 +54,35 @@ export default function ProjectManager() {
   const [latest, compare] = useState<Collection>();
   const [busy, wait] = useState(false);
   const [error, report] = useState("");
+  const [loadError, setLoadError] = useState("");
   const { uploadImage, indicator } = useImageUpload();
+  const revision = useRefreshKey("Projects");
+  const paused = !!draft || !!link || busy;
   useEffect(() => {
+    if (paused) return;
     let active = true;
     function load() {
       request(undefined, load)
         .then((d) => {
           if (active) {
-            set(d);
-            report("");
+            set(old => old?.version === d.version ? old : d);
+            setLoadError("");
           }
         })
         .catch((e) => {
-          if (active) report(e.message);
+          if (active) setLoadError(e.message);
         });
     }
     load();
     return () => {
       active = false;
     };
-  }, []);
+  }, [revision, paused, directory]);
   async function review() {
     wait(true);
     try {
       const current = await request(undefined, review);
-      if (draft) compare(current);
+      if (draft || link) compare(current);
       else set(current);
       report("");
     } catch (e) {
@@ -111,6 +116,7 @@ export default function ProjectManager() {
   const rows = data?.items ?? [];
   const existing = rows.some((p) => p.id === draft?.id);
   const remote = latest?.items.find((p) => p.id === draft?.id);
+  const remoteLink = latest?.links.find((item) => item.id === link?.id);
   return (
     <section className={s.manager}>
       <header>
@@ -190,16 +196,18 @@ export default function ProjectManager() {
           </button>
         ))}
       </nav>
-      {error && (
+      {(error || loadError) && (
         <p role="alert">
-          {error}{" "}
+          {error || loadError}{" "}
           {!data && <button onClick={() => location.reload()}>Retry</button>}
         </p>
       )}
       {latest && (
         <section className={s.compare}>
           <strong>Latest saved version</strong>
-          {remote ? (
+          {link ? (
+            <p>{remoteLink ? remoteLink.label + " · " + remoteLink.url : "This link isn’t in the latest list."}</p>
+          ) : remote ? (
             <>
               <p>
                 {remote.name} · {remote.visible ? "Visible" : "Hidden"} ·{" "}
@@ -245,7 +253,7 @@ export default function ProjectManager() {
             save={(links) => save(rows, links)}
           />
         ) : (
-          !error && <p>Loading links…</p>
+          !error && !loadError && <p>Loading links…</p>
         )
       ) : draft ? (
         <form
@@ -378,7 +386,7 @@ export default function ProjectManager() {
         </form>
       ) : (
         <>
-          {!data && !error && <p>Loading projects…</p>}
+          {!data && !error && !loadError && <p>Loading projects…</p>}
           {data && !rows.length && <p>No projects yet.</p>}
           {rows.map((p) => (
             <article key={p.id}>

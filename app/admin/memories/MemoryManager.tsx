@@ -1,5 +1,6 @@
 "use client";
 
+import { useRefreshKey } from "../useAdminSync";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, CloudUpload, Images, Star, Trash2 } from "lucide-react";
@@ -36,7 +37,9 @@ function MemoryCard({
   busy: boolean;
   onChange: (action: Action, caption: string) => void;
 }) {
-  const [caption, setCaption] = useState(memory.caption);
+  const [draft, setCaption] = useState<string>();
+  const caption = draft ?? memory.caption;
+  if (draft === memory.caption) setCaption(undefined);
   const [options, setOptions] = useState(false);
   const hidden = memory.visibility === "hidden";
   const deleting = memory.visibility === "deleting";
@@ -158,22 +161,25 @@ function MemoryCard({
 export default function MemoryManager() {
   const [memories, setMemories] = useState<Memory[]>();
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const { uploadImage, indicator } = useImageUpload();
 
+  const revision = useRefreshKey("Memories");
   useEffect(() => {
+    if (busy) return;
     const controller = new AbortController();
     function load(){request<Memory[]>(endpoint, { signal: controller.signal },load)
-      .then(rows=>{if(!controller.signal.aborted){setMemories(rows);setError("")}})
+      .then(rows=>{if(!controller.signal.aborted){setMemories(rows);setLoadError("")}})
       .catch((e) => {
-        if (!controller.signal.aborted) setError(e.message);
+        if (!controller.signal.aborted) setLoadError(e.message);
       });
     }
     load();
     return () => controller.abort();
-  }, []);
+  }, [revision,busy]);
 
   async function upload(files: File[]) {
     if (!files.length || busy) return;
@@ -315,9 +321,9 @@ export default function MemoryManager() {
           {indicator}
         </>
       )}
-      {error && <p role="alert">{error}</p>}
+      {(error || loadError) && <p role="alert">{error || loadError}</p>}
       {!memories &&
-        (error ? (
+        (loadError ? (
           <a href="#settings">Open Settings</a>
         ) : (
           <p role="status">Loading photos…</p>

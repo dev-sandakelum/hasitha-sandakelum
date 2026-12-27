@@ -1,5 +1,6 @@
 "use client";
 
+import { useRefreshKey } from "./useAdminSync";
 import { useEffect, useState, type FormEvent } from "react";
 import { FileText, Upload, Trash2, Download, LockKeyhole } from "lucide-react";
 import s from "./admin.module.css";
@@ -23,12 +24,14 @@ export default function CvManager() {
   const [draftUrl,setDraftUrl] = useState("");
   useEffect(()=>()=>{if(draftUrl)URL.revokeObjectURL(draftUrl)},[draftUrl]);
   const locked = error === "Sign in required";
-  const preview = (!locked && draftUrl) || "/cv?preview&v="+revision;
+  const changes=useRefreshKey("CV");
+  const preview = (!locked && draftUrl) || "/cv?preview&v="+encodeURIComponent(status?.updated??revision);
   useEffect(() => {
+    if (busy || file) return;
     let active = true;
     call("GET",undefined,()=>setRevision(n=>n+1)).then(data=>{if(active){setStatus(data);setError("")}}).catch(e=>{if(active)setError(e instanceof AdminFailure&&e.code==="ADM-AUTH-001"?"Sign in required":e.message)});
     return ()=>{active=false};
-  },[revision]);
+  },[revision,changes,busy,file]);
   async function upload(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;

@@ -1,7 +1,26 @@
 // node --experimental-strip-types --test tests/admin-errors.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import {adminJson, classify, describe, diagnostics, issueEvent, messages} from "../app/admin/errors/issues.ts";
+import {adminJson, changeEvent, classify, describe, diagnostics, issueEvent, messages} from "../app/admin/errors/issues.ts";
+
+test("admin reads bypass cache and only confirmed writes announce the affected area", async t => {
+  globalThis.window = new EventTarget();
+  t.after(() => { delete globalThis.window; });
+  const changes = [];
+  window.addEventListener(changeEvent, event => changes.push(event.detail));
+  const mock = t.mock.method(globalThis, "fetch", async () => Response.json({saved:true}));
+  const ctx = {area:"Assistant", operation:"Save task", write:true, valid:v=>v.saved === true};
+  await adminJson("/admin/sync", {cache:"force-cache"}, {area:"Admin",operation:"Sync"});
+  assert.equal(mock.mock.calls[0].arguments[1].cache,"no-store");
+  assert.deepEqual(changes,[]);
+  await adminJson("/admin/assistant", {method:"POST",body:"private"}, ctx);
+  assert.deepEqual(changes,["To-do"]);
+  mock.mock.mockImplementation(async () => Response.json({saved:false}));
+  await assert.rejects(adminJson("/admin/assistant", {method:"POST"}, ctx));
+  mock.mock.mockImplementation(async () => Response.json({}, {status:409}));
+  await assert.rejects(adminJson("/admin/assistant", {method:"POST"}, ctx));
+  assert.deepEqual(changes,["To-do"]);
+});
 
 test("UC22 maps HTTP errors and recognizes only registered codes", () => {
   assert.equal(Object.keys(messages).length, 16);

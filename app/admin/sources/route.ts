@@ -1,9 +1,11 @@
 import {mergeTechmis} from "./model";
 import {createCipheriv,createDecipheriv,createHmac,randomBytes,timingSafeEqual} from "node:crypto";
-import {siteLinks} from "../../site-links/store";
+import {linkSnapshot} from "../../site-links/store";
 import {managePosts} from "../../blogs/store";
 import {manageFeedback,request} from "../../feedback/store";
-import {validate,type Task} from "../tasks";
+import {changeTask} from "../taskStore";
+import {validTask} from "../assistant/model";
+import {type Task} from "../tasks";
 import {openSources} from "./storage";
 import {NextRequest,NextResponse} from "next/server";
 import {fetchItems,InputError} from "./api";
@@ -41,7 +43,7 @@ export async function POST(req:NextRequest){
   const cookie=req.cookies.get("phq")?.value||"";
   const expiry=cookie.split(".")[0];
   try{
-    const {action,password,id,noticeId,config,proof,name,before,closed,task,post,form,archived,responseId}=await req.json();
+    const {action,password,id,noticeId,config,proof,name,before,version,closed,task,post,form,archived,responseId}=await req.json();
     if(action==="login"||action==="logout"){
       const login=action==="login";
       if(login&&(typeof password!=="string"||!equal(password,token)))return reply({error:"Invalid owner token."},401);
@@ -53,10 +55,11 @@ export async function POST(req:NextRequest){
       return res;
     }
     if(!(Number(expiry)>Date.now()&&equal(cookie,session(expiry))))return reply({error:"Sign in to access REST sources."},401);
-    if(action==="links-list")return reply(await siteLinks());
+    if(action==="links-list")return reply(await linkSnapshot());
     if(action==="links-save"){
       if(!config)return reply({error:"Missing destinations."},400);
-      return reply(await siteLinks(config));
+      if(typeof version!=="string"||!/^[a-f0-9-]{36}$/i.test(version))return reply({error:"Reload before saving."},409);
+      return reply(await linkSnapshot(config,version));
     }
     if(typeof action==="string"&&action.startsWith("blog-")){
       const result=await managePosts(action,post);
@@ -70,10 +73,16 @@ export async function POST(req:NextRequest){
     if(action==="tasks-list")return reply(await request<Task[]>("admin_tasks?select=*&order=id"));
     if(["tasks-save","tasks-import","tasks-delete"].includes(action)){
       if(typeof id!=="string"||!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id))throw new InputError("Invalid task ID.");
-      if(action==="tasks-delete")await request("admin_tasks?id=eq."+id,"DELETE");
-      else {
-        if(task?.id!==id||validate(task))throw new InputError("Invalid task.");
-        await request("admin_tasks","POST",task,"return=representation,resolution="+(action==="tasks-import"?"ignore":"merge")+"-duplicates");
+      if(action==="tasks-import"){
+        if(!validTask(task)||task.id!==id)throw new InputError("Invalid task.");
+        await request("admin_tasks","POST",task,"return=representation,resolution=ignore-duplicates");
+      }else{
+        if((action==="tasks-delete"?before:task)?.id!==id)throw new InputError("Invalid task.");
+        const result=await changeTask(action==="tasks-delete"
+          ?{action:"delete",task:before,before}
+          :{action:before?"update":"add",task,before});
+        if(result==="invalid")throw new InputError("Invalid task.");
+        if(result==="conflict")return reply({error:"Task changed elsewhere."},409);
       }
       return reply({ok:true});
     }
@@ -154,11 +163,11 @@ export async function POST(req:NextRequest){
           row.data=seal(data);
         }
       }
-      const sources=rows.map(row=>{
+      const savedRows=await store.save(action==="refresh");
+      const sources=savedRows.map(row=>{
         const {config,items,updated,error,builtin}=unpack(row);
         return {id:row.id,builtin,name:config.name,enabled:!!row.enabled,updated,error,protected:!!(config.auth||config.params||config.endpoint.includes("?")),items:row.enabled?items.sort(newestFirst).map(({id,title,body,type,createdAt,seen,done,updatedAt})=>({id,title,body,type,createdAt,seen,done,updatedAt})):[]};
       });
-      await store.save();
       const result=reply({sources});
       if(action==="list")result.cookies.set("phq-api",cookie,{httpOnly:true,sameSite:"strict",secure:req.nextUrl.protocol==="https:",path:"/api",expires:new Date(Number(expiry))});
       return result;
